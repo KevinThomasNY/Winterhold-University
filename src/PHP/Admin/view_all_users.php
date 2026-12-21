@@ -1,12 +1,7 @@
 <?php
 require __DIR__ . '/../auth.php';
 require_role('Admin');
-?>
-<!-- In this page you can view all the users in the database. You can filter between the user types at the top using the dropdown menu. You can edit user info or delete a user permanently in each row --> <?php 
-
-
-
-
+ 
 
 $query_courses = 'select user.user_id, user.first_name, user.last_name, user.date_of_birth, user.address, user.city, user.state, user.zip, user.user_type, login.email from user inner join login on login.user_id = user.user_id where user.user_type = "Student";';
 $courses_statement = $db->prepare($query_courses);
@@ -14,25 +9,8 @@ $courses_statement->execute();
 $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 
+page_start('View All Users', ['form']);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>View All Users</title>
-    <link
-      rel="shortcut icon"
-      type="image/png"
-      href="../../resources/images/favicon.png"
-    />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="../../css/form.css" />
-</head>
-
-<body>
     <style>
         .btn_delete {
             padding: 10px;
@@ -44,41 +22,7 @@ $courses_statement->closeCursor();
             transition: background-color .2s ease-out;
             cursor: pointer;
         }
-
-        /* Custom style */
-        .header-right {
-            width: calc(100% - 3.5rem);
-        }
-
-        .sidebar:hover {
-            width: 16rem;
-        }
-
-        @media only screen and (min-width: 768px) {
-            .header-right {
-                width: calc(100% - 16rem);
-            }
-        }
     </style>
-    <!-- Sidebar --> <?php include("./menu.php"); ?>
-    <!-- ./Sidebar -->
-    <div class="h-full ml-14 mt-14 mb-10 md:ml-64 ">
-        <header class="header m-8">
-            <nav class="navbar">
-                <a href="../../home.html" class="nav-logo">Winterhold University</a>
-                <ul class="nav-menu">
-                    <li class="nav-item">
-                        <a href="../../home.html" class="nav-link register">Home</a>
-                    </li>
-                </ul>
-                <div class="hamburger">
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                </div>
-            </nav>
-        </header>
-
         <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800"><?php 
             if(!isset($_POST['user_type'])){ 
                echo 'Viewing All Students' ?> <?php } else { 
@@ -122,7 +66,7 @@ $courses_statement->closeCursor();
                 <input class="block cursor-pointer rounded-lg mt-5 text-lg text-white bg-[#f8646c] px-9 py-2.5" type="submit" value="Submit"></p>
             </form>
             <script type="text/javascript">
-                document.getElementById('select').value = <?php echo js($_POST['user_type']);?>;
+                document.getElementById('select').value = <?php echo js($_POST['user_type'] ?? null);?>;
             </script> <?php 
                 if(isset($_POST['user_type'])){
                     $user_type = $_POST['user_type'];
@@ -199,16 +143,4 @@ $courses_statement->closeCursor();
                 </div>
             </div>
         </div>
-        <footer class="p-4 bg-white rounded-lg shadow md:flex md:items-center md:justify-between md:p-6 dark:bg-gray-800">
-            <span class="text-sm text-gray-500 sm:text-center dark:text-gray-400">© 2022 <a href="../home.html" class="hover:underline">Winterhold University</a>. All Rights Reserved. </span>
-            <ul class="flex flex-wrap items-center mt-3 text-sm text-gray-500 dark:text-gray-400 sm:mt-0">
-                <li>
-                    <a href="#" class="mr-4 hover:underline md:mr-6 ">Back To Top</a>
-                </li>
-            </ul>
-        </footer>
-    </div>
-    <script src="../../JavaScript/hamburger_menu.js"></script>
-</body>
-
-</html>
+<?php page_end();

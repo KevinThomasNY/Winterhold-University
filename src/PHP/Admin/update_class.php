@@ -1,8 +1,7 @@
 <?php
 require __DIR__ . '/../auth.php';
 require_role('Admin');
-?>
-<!-- View the student address and edit info --> <?php 
+ 
 
 $crn = $_POST['crn'] ?? 0;
 $problems = null;
@@ -26,56 +25,8 @@ if (!$class) {
     'room_id' => $room_id, 'available_seats' => $available_seats,
 ] = $class;
 
+page_start('Edit Student Info', ['alerts']);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Student Info</title>
-    <link rel="shortcut icon" type="image/png" href="../../resources/images/favicon.png" />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="../../css/home.css">
-    <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-</head>
-
-<body>
-    <style>
-        /* Custom style */
-        .header-right {
-            width: calc(100% - 3.5rem);
-        }
-
-        .sidebar:hover {
-            width: 16rem;
-        }
-
-        @media only screen and (min-width: 768px) {
-            .header-right {
-                width: calc(100% - 16rem);
-            }
-        }
-    </style>
-    <!-- Sidebar --> <?php include("./menu.php"); ?>
-    <!-- ./Sidebar -->
-    <div class="h-full ml-14 mt-14 mb-10 md:ml-64 ">
-        <header class="header m-8">
-            <nav class="navbar">
-                <a href="../../home.html" class="nav-logo">Winterhold University</a>
-                <ul class="nav-menu">
-                    <li class="nav-item">
-                        <a href="../../home.html" class="nav-link register">Home</a>
-                    </li>
-                </ul>
-                <div class="hamburger">
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                </div>
-            </nav>
-        </header>
         <span class="m-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Update Class for <?php echo e($course_name); ?></span> <?php
             //Get all faculty
             $query_faculty = 'select distinct user.user_id, user.first_name, user.last_name, department.department_name, user.date_of_birth, user.address, user.city, user.state, user.zip  from user
@@ -155,19 +106,4 @@ if (!$class) {
         <?php elseif ($problems === []) : ?>
         <h2 class="mx-8 mt-5 text-white"><span class="text-green-500">Class Updated!</span></h2>
         <?php endif; ?>
-        <footer class=" p-4 bg-white rounded-lg shadow md:flex md:items-center md:justify-between md:p-6 dark:bg-gray-800">
-            <span class="text-sm text-gray-500 sm:text-center dark:text-gray-400">© 2022 <a href="../../home.html" class="hover:underline">Winterhold University</a>. All Rights Reserved. </span>
-            <ul class="flex flex-wrap items-center mt-3 text-sm text-gray-500 dark:text-gray-400 sm:mt-0">
-                <li>
-                    <button type="button" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 mr-2 mb-2 dark:bg-blue-600 dark:hover:bg-blue-700 focus:outline-none dark:focus:ring-blue-800"><a href="home_master_schedule.php">Go Back to View Master Schedule<svg class="inline h-5 w-5 text-white" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                                <path stroke="none" d="M0 0h24v24H0z" />
-                                <path d="M9 11l-4 4l4 4m-4 -4h11a4 4 0 0 0 0 -8h-1" />
-                            </svg> </a></button>
-                </li>
-            </ul>
-        </footer>
-    </div>
-    <script src="../../JavaScript/hamburger_menu.js"></script>
-</body>
-
-</html>
+<?php page_end(['Go Back to View Master Schedule' => 'home_master_schedule.php']);

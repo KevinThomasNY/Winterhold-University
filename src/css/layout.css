@@ -1,0 +1,60 @@
+/* Frame drawn by src/PHP/layout.php */
+.header-link {
+  background-color: var(--clr-red-accent);
+  padding: 0.5em 1.5em;
+  font-size: clamp(1rem, 2.5vw, 1.3rem);
+  color: var(--clr-white);
+}
+
+.header-link:hover {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.sidebar [aria-current="page"] {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.menu-button {
+  display: none;
+}
+
+.error {
+  color: var(--clr-red-accent);
+}
+
+/* Phones: the side menu slides in from the left */
+@media only screen and (max-width: 767px) {
+  .sidebar {
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.3s, visibility 0.3s;
+  }
+
+  .sidebar.open {
+    transform: none;
+    visibility: visible;
+  }
+
+  .header-link {
+    display: none;
+  }
+
+  .menu-button {
+    display: block;
+    position: relative;
+    z-index: 20;
+    padding: 10px;
+  }
+
+  .menu-button.active .bar:nth-child(1) {
+    transform: translateY(8px) rotate(45deg);
+  }
+
+  .menu-button.active .bar:nth-child(2) {
+    opacity: 0;
+  }
+
+  .menu-button.active .bar:nth-child(3) {
+    transform: translateY(-8px) rotate(-45deg);
+  }
+}

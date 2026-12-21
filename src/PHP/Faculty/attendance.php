@@ -2,21 +2,27 @@
 require __DIR__ . '/../auth.php';
 require_role('Faculty');
 
-//get variables from form in view_student.php
-if(isset($_POST['attendance']) ){
-         //header('location:view_faculty.php');
-        $student_id = $_POST['student_id'];
-        $crn_id = $_POST['crn_id'];
-        $first_name = $_POST['first_name'];
-        $date = date("m/d/Y");
-}
-else{
-$crn_id = $_GET['crn'];
-$first_name = $_GET['first_name'];
-$student_id = $_GET['id'];
-$date = date("m/d/Y");
-}
+$student_id = $_POST['student_id'] ?? $_GET['id'] ?? 0;
+$crn_id = $_POST['crn_id'] ?? $_GET['crn'] ?? 0;
+$first_name = $_POST['first_name'] ?? $_GET['first_name'] ?? '';
+$date = date('m/d/Y');
 require_own_class($db, $crn_id);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $attendance = $_POST['attendance'] ?? '';
+    if (!in_array($attendance, ['Present', 'Absent'], true)) {
+        deny(400, 'Attendance must be Present or Absent.');
+    }
+    if (!db_run($db, 'select 1 from student_history where student_id = ? and crn = ?', [$student_id, $crn_id])->fetchColumn()) {
+        deny(400, 'This student is not in this class.');
+    }
+    $problems = attempt(
+        $db,
+        fn () => db_run($db, 'insert into attendance (student_id, crn, record, todays_date) values (?, ?, ?, ?)', [$student_id, $crn_id, $attendance, $date]),
+        'You already assigned attendance for this student today.'
+    );
+    show_result($problems, 'Attendance Added Successfully...', 'faculty_schedule.php');
+}
 $query_courses = 'select * from student_history
 inner join user on user.user_id = student_history.student_id
 inner join student_major on student_major.student_id = student_history.student_id
@@ -34,140 +40,8 @@ $records_statement->execute([$crn_id, $student_id]);
 $records = $records_statement->fetchAll();
 $records_statement->closeCursor();
 
-
+page_start('Attendance');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Attendance</title>
-    <link
-      rel="shortcut icon"
-      type="image/png"
-      href="../../resources/images/favicon.png"
-    />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="../../css/home.css">
-    <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-</head>
-
-<body>
-<?php
-    if ($_SERVER["REQUEST_METHOD"] == "POST")
-    {
-
-        //Insert to attendance table
-        $attendance = trim($_POST['attendance'] ?? '');
-        if (!in_array($attendance, ['Present', 'Absent'], true)) {
-            deny(400, 'Attendance must be Present or Absent.');
-        }
-        $student_id = trim($_POST['student_id']);
-        $crn = trim($_POST['crn_id']);
-        $date = date("m/d/Y");
-        if (!db_run($db, 'select 1 from student_history where student_id = ? and crn = ?', [$student_id, $crn])->fetchColumn()) {
-            deny(400, 'This student is not in this class.');
-        }
-        try{
-            $query = 'insert into attendance (student_id, crn, record, todays_date) values (?, ?, ?, ?);';
-            $stmt = $db->prepare($query);
-            $stmt->execute([$student_id, $crn, $attendance, $date]); ?>
-    <script type="text/javascript">
-        let timerInterval
-        Swal.fire({
-            title: 'Attendance Added Successfully...',
-            allowOutsideClick: false,
-            icon: "success",
-            html: 'I will close in <b></b> milliseconds.',
-            timer: 2000,
-            timerProgressBar: true,
-            didOpen: () => {
-                Swal.showLoading()
-                const b = Swal.getHtmlContainer().querySelector('b')
-                timerInterval = setInterval(() => {
-                    b.textContent = Swal.getTimerLeft()
-                }, 100)
-            },
-            willClose: () => {
-                clearInterval(timerInterval)
-            }
-        }).then((result) => {
-            /* Read more about handling dismissals below */
-            if (result.dismiss === Swal.DismissReason.timer) {
-                console.log('I was closed by the timer')
-            }
-        }).then(function() {
-            window.location = "faculty_schedule.php";
-        })
-    </script>
-            <?php #header('location:view_faculty.php');
-        }
-        catch (Exception $e) {
-            ?> <script>
-                Swal.fire({
-                title: 'Warning!',
-                text: "You already assigned attendance for this student today.",
-                icon: 'warning',
-                type: "warning",
-                confirmButtonText: 'ok',
-            }).then(function() {
-                window.location = "faculty_schedule.php";
-            });
-            </script> <?php
-        }
-        
-        }
-?>
-    <style>
-                .btn_remove_hold {
-            padding: 10px;
-            text-decoration: none;
-            color: #fff;
-            background-color: #72778f;
-            text-align: center;
-            letter-spacing: .5px;
-            transition: background-color .2s ease-out;
-            cursor: pointer;
-        }
-
-        /* Custom style */
-        .header-right {
-            width: calc(100% - 3.5rem);
-        }
-
-        .sidebar:hover {
-            width: 16rem;
-        }
-
-        @media only screen and (min-width: 768px) {
-            .header-right {
-                width: calc(100% - 16rem);
-            }
-        }
-    </style>
-    <!-- Sidebar --> <?php include("./menu.php"); ?>
-    <!-- ./Sidebar -->
-    <div class="h-full ml-14 mt-14 mb-10 md:ml-64 ">
-        <header class="header m-8">
-            <nav class="navbar">
-                <a href="../../home.html" class="nav-logo">Winterhold University</a>
-                <ul class="nav-menu">
-                    <li class="nav-item">
-                        <a href="../../home.html" class="nav-link register">Home</a>
-                    </li>
-                </ul>
-                <div class="hamburger">
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                </div>
-            </nav>
-        </header>
-        
-
-        
         <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Add <?php echo e($first_name."'s Attendance for ". $date); ?></span>
         <div class="mx-8 flex flex-col">
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
@@ -235,19 +109,4 @@ $records_statement->closeCursor();
                 </div>
             </div>
         </div>
-        <footer class=" p-4 bg-white rounded-lg shadow md:flex md:items-center md:justify-between md:p-6 dark:bg-gray-800">
-            <span class="text-sm text-gray-500 sm:text-center dark:text-gray-400">© 2022 <a href="../../home.html" class="hover:underline">Winterhold University</a>. All Rights Reserved. </span>
-            <ul class="flex flex-wrap items-center mt-3 text-sm text-gray-500 dark:text-gray-400 sm:mt-0">
-                <li>
-                    <button type="button" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 mr-2 mb-2 dark:bg-blue-600 dark:hover:bg-blue-700 focus:outline-none dark:focus:ring-blue-800"><a href="faculty_schedule.php">Go Back to View Schedule<svg class="inline h-5 w-5 text-white" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                                <path stroke="none" d="M0 0h24v24H0z" />
-                                <path d="M9 11l-4 4l4 4m-4 -4h11a4 4 0 0 0 0 -8h-1" />
-                            </svg> </a></button>
-                </li>
-            </ul>
-        </footer>
-    </div>
-    <script src="../JavaScript/hamburger_menu.js"></script>
-</body>
-
-</html>
+<?php page_end(['Go Back to View Schedule' => 'faculty_schedule.php']);

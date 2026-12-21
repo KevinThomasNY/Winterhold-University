@@ -60,6 +60,17 @@ All rules live in `src/PHP/rules.php`:
 - **GPA:** weighted by credits, and only for finished semesters.
 - **Scheduling:** a professor or room cannot be booked twice at overlapping times. Full-time professors teach up to 4 classes, part-time up to 2, and chairs none.
 
+### How the code is organised
+
+| Where in `src/PHP` | What it does |
+|---|---|
+| `Admin`, `Faculty`, `Researcher`, `Student`, `Visitor` | One file per address. Checks the role and says whose data to show |
+| `pages` | Pages that several roles share |
+| `layout.php`, `menu.php` | The frame around every page and the side menus |
+| `auth.php`, `rules.php`, `db.php` | Login and security, the school rules, the database connection |
+
+A new page starts with `auth.php` and `require_role()`, then puts its content between `page_start('Title')` and `page_end()`.
+
 ## Project Description:
 This is a full stack website built for a System Design and Implementation class. The goal was to recreate a college registration system. There are 4 different logins: student, faculty, researcher, and admin. Students have the ability to register for classes. However, students cannot register for classes if they have a hold on their account, if they're taking another class at the same time, if there are no more available seats, if they do not meet the prerequisite requirements for the class, if they already took the course, if they exceed the credit limit, or if they are taking a graduate course as an undergraduate student and vice versa. Faculty have the ability to take attendance and assign grades to their students. Also, if the faculty member is an advisor, they can view the students' transcript. Researchers can view stats about Winterhold University. The stats include the total number of users, undergrad vs graduate student amount, total students in each major/minor, and total faculty members in each department. The admin has the authority. They can create courses for the course catalog, add/drop classes to the master schedule, add/drop classes to a student's schedule, add/remove holds to a student, and create new users.
 

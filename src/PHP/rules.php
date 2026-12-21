@@ -1,6 +1,6 @@
 <?php
 // The university's rules, in one place: semesters, grades, registration,
-// class scheduling, majors and new accounts. Loaded by auth.php.
+// class scheduling, majors, new accounts and deletes. Loaded by auth.php.
 //
 // Functions that can refuse a request return a list of reasons. An empty list
 // means it worked.
@@ -390,35 +390,35 @@ function create_user(PDO $db, array $input): array
     }
 }
 
-// ---------------------------------------------------------------- results
+// ---------------------------------------------------------------- deletes
 
-/** Prints the page with the pop-up that follows an action, then sends the user on. */
-function show_result(array $problems, string $success, string $next): never
+function delete_class(PDO $db, mixed $crn): array
 {
-    $popup = $problems
-        ? ['icon' => 'error', 'title' => 'Error...', 'html' => implode('<br>', array_map('e', $problems)), 'confirmButtonText' => 'Go back!']
-        : ['icon' => 'success', 'title' => $success, 'timer' => 2000, 'timerProgressBar' => true, 'showConfirmButton' => false];
-    $popup += ['allowOutsideClick' => false, 'allowEscapeKey' => false];
-    ?>
-<!DOCTYPE html>
-<html lang="en">
+    return attempt($db, fn () => db_run($db, 'delete from class_section where crn = ?', [$crn]));
+}
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= e($problems ? 'Error' : 'Success') ?></title>
-    <link rel="shortcut icon" type="image/png" href="../../resources/images/favicon.png">
-    <link rel="stylesheet" href="../../css/home.css">
-    <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-</head>
+function delete_course(PDO $db, mixed $courseId): array
+{
+    return attempt($db, fn () => db_run($db, 'delete from course where course_id = ?', [$courseId]));
+}
 
-<body>
-    <script>
-        Swal.fire(<?= js($popup) ?>).then(() => { window.location = <?= js($next) ?>; });
-    </script>
-</body>
+/** A student's own records go with the student. */
+function delete_user(PDO $db, mixed $userId): array
+{
+    return attempt($db, fn () => db_run($db, 'delete from user where user_id = ?', [$userId]));
+}
 
-</html>
-<?php
-    exit;
+/** Runs a change completely or not at all. Returns the message if it failed. */
+function attempt(PDO $db, callable $change, string $message = 'Something went wrong.'): array
+{
+    try {
+        $db->beginTransaction();
+        $change();
+        $db->commit();
+        return [];
+    } catch (PDOException $error) {
+        $db->rollBack();
+        error_log($error->getMessage());
+        return [$message];
+    }
 }

@@ -10,6 +10,7 @@
 session_start();
 require __DIR__ . '/db.php';
 require __DIR__ . '/rules.php';
+require __DIR__ . '/layout.php';
 
 function e(mixed $value): string
 {

@@ -1,60 +1,9 @@
 <?php
 require __DIR__ . '/../auth.php';
 require_role('Admin');
+
+page_start('Add User', ['alerts', 'form']);
 ?>
-<!-- Add a user--> <!DOCTYPE html>
-<html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Add User</title>
-    <link
-      rel="shortcut icon"
-      type="image/png"
-      href="../../resources/images/favicon.png"
-    />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="../../css/form.css">
-    <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-</head>
-
-<body>
-    <style>
-        /* Custom style */
-        .header-right {
-            width: calc(100% - 3.5rem);
-        }
-
-        .sidebar:hover {
-            width: 16rem;
-        }
-
-        @media only screen and (min-width: 768px) {
-            .header-right {
-                width: calc(100% - 16rem);
-            }
-        }
-    </style>
-    <!-- Sidebar --> <?php include("./menu.php"); ?>
-    <!-- ./Sidebar -->
-    <div class="h-full ml-14 mt-14 mb-10 md:ml-64 ">
-        <header class="header m-8">
-            <nav class="navbar">
-                <a href="../../home.html" class="nav-logo">Winterhold University</a>
-                <ul class="nav-menu">
-                    <li class="nav-item">
-                        <a href="../../home.html" class="nav-link register">Home</a>
-                    </li>
-                </ul>
-                <div class="hamburger">
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                </div>
-            </nav>
-        </header>
         <span class="m-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Add User</span>
         <form action="user_validation.php" method="post" class="m-8"><?= csrf_field() ?>
             <h2 class="text-white">Select User Type:</h2>
@@ -153,17 +102,4 @@ require_role('Admin');
             </div>
             <button type="submit" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Submit</button>
         </form>
-                <footer class=" p-4 bg-white rounded-lg shadow md:flex md:items-center md:justify-between md:p-6 dark:bg-gray-800">
-            <span class="text-sm text-gray-500 sm:text-center dark:text-gray-400">© 2022 <a href="../../home.html" class="hover:underline">Winterhold University</a>. All Rights Reserved. </span>
-            <ul class="flex flex-wrap items-center mt-3 text-sm text-gray-500 dark:text-gray-400 sm:mt-0">
-                <li>
-                    <a href="#" class="mr-4 hover:underline md:mr-6 ">Back To Top</a>
-                </li>
-            </ul>
-        </footer>
-
-    </div>
-    <script src="../../JavaScript/hamburger_menu.js"></script>
-</body>
-
-</html>
+<?php page_end();
