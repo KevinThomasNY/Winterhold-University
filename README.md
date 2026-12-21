@@ -1,6 +1,7 @@
 # Winterhold University
 ## Table of Contents
 - [About](#about)
+- [Run It Locally](#run-it-locally)
 - [Project Description](#project-description)
 - [Client Software](#client-software)
 - [Server-Side Software](#server-side-software)
@@ -8,9 +9,39 @@
 
 ## About: 
 Web-based Registration System for a University
-## Website Link: [Click Here](https://winterholduniversity.000webhostapp.com/src/home.html)
+The original 2022 site is no longer online, but you can run it locally with Docker.
 
 ![Screenshot 2022-05-24 140034](https://user-images.githubusercontent.com/50027160/170102311-61eaef56-79ae-4d08-a3e1-f84f91a7e5f0.png)
+
+## Run It Locally
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/). PHP and MySQL run inside it.
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Open http://localhost:8080. The first start builds the database and fills it with fake people, classes and grades.
+
+Log in with any of these accounts. The password is `DEMO_PASSWORD` in your `.env` file.
+
+| Role | Email |
+|---|---|
+| Student | `student@winterhold.example` |
+| Faculty | `faculty@winterhold.example` |
+| Researcher | `researcher@winterhold.example` |
+| Admin | `admin@winterhold.example` |
+
+The demo data is set in 2022: Spring 2022 is the current semester and Fall 2022 is open for registration.
+
+| Task | Command |
+|---|---|
+| Stop the site (keeps data) | `docker compose down` |
+| Reset to the original demo data (**deletes your changes**) | `docker compose run --rm seed php /opt/winterhold/database/seed.php --fresh` |
+| View PHP errors | `docker compose logs -f web` |
+| Open phpMyAdmin at http://localhost:8081 | `docker compose --profile tools up -d` |
+
+> **Do not put this version on the internet.** It still has the original security problems: pages do not check roles, passwords are stored as plain text, and many queries are open to SQL injection. Docker only accepts connections from your own computer.
 
 ## Project Description:
 This is a full stack website built for a System Design and Implementation class. The goal was to recreate a college registration system. There are 4 different logins: student, faculty, researcher, and admin. Students have the ability to register for classes. However, students cannot register for classes if they have a hold on their account, if they're taking another class at the same time, if there are no more available seats, if they do not meet the prerequisite requirements for the class, if they already took the course, if they exceed the credit limit, or if they are taking a graduate course as an undergraduate student and vice versa. Faculty have the ability to take attendance and assign grades to their students. Also, if the faculty member is an advisor, they can view the students' transcript. Researchers can view stats about Winterhold University. The stats include the total number of users, undergrad vs graduate student amount, total students in each major/minor, and total faculty members in each department. The admin has the authority. They can create courses for the course catalog, add/drop classes to the master schedule, add/drop classes to a student's schedule, add/remove holds to a student, and create new users.
