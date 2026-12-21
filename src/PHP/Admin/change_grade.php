@@ -24,17 +24,7 @@ $courses_statement->execute([$crn_id, $student_id]);
 $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 
-//Below is the current courses grade
-$result = db_run($db, 'select * from student_history
-inner join student_major on student_history.student_id = student_major.student_id
-inner join major on major.major_id = student_major.major_id
-inner join semester on semester.semester_id = student_history.semester_id
-inner join course on course.course_id = student_history.course_id
-where student_history.semester_id = "SEMS2022" and student_history.student_id = ?;', [$student_id]);
-
-while ($rows = $result->fetch()){
-$grade = $rows['grade'];
-}
+$grade = $courses[0]['grade'] ?? null;
 ?>
 <!DOCTYPE html>
 <html lang="en">

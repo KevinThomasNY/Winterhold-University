@@ -72,6 +72,42 @@ require_role('Admin');
                     </svg>
                 </div>
             </div>
+            <!-- Fields that depend on the user type -->
+            <div class="text-gray-700" data-for="Student">
+                <h2 class="text-white">Major:</h2>
+                <select required name="major_id" class="mb-5 w-full h-10 px-3 text-base border rounded-lg">
+                    <option value="" selected hidden>Select Here</option>
+                    <?php foreach ($db->query('select * from major order by number_of_credits desc, major_name') as $major) : ?>
+                    <option value="<?= e($major['major_id']) ?>"><?= e($major['major_name'] . ' (' . major_level($major) . ')') ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="text-gray-700" data-for="Faculty">
+                <h2 class="text-white">Department:</h2>
+                <select required name="department_id" class="mb-5 w-full h-10 px-3 text-base border rounded-lg">
+                    <option value="" selected hidden>Select Here</option>
+                    <?php foreach ($db->query('select department_id, department_name from department order by department_name') as $department) : ?>
+                    <option value="<?= e($department['department_id']) ?>"><?= e($department['department_name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="text-gray-700" data-for="Student Faculty">
+                <h2 class="text-white">Status:</h2>
+                <select required name="status" class="mb-5 w-full h-10 px-3 text-base border rounded-lg">
+                    <option value="Full-Time">Full-Time</option>
+                    <option value="Part-Time">Part-Time</option>
+                </select>
+            </div>
+            <script>
+                const userType = document.getElementById('select');
+                const showFields = () => document.querySelectorAll('[data-for]').forEach((group) => {
+                    const used = group.dataset.for.split(' ').includes(userType.value);
+                    group.hidden = !used;
+                    group.querySelector('select').disabled = !used;
+                });
+                userType.addEventListener('change', showFields);
+                showFields();
+            </script>
             <div class="relative z-0 mb-6 w-full group">
                 <input type="email" name="email" class="block py-2.5 px-0 w-full text-sm text-grey-900 bg-transparent border-0 border-b-2 border-white-300 appearance-none dark:text-white dark:border-white-600 dark:focus:border-red-500 focus:outline-none focus:ring-0 focus:border-red-600 peer" placeholder=" " required="">
                 <label for="floating_email" class="absolute text-sm text-green-400 dark:text-white-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-red-600 peer-focus:dark:text-red-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Email address</label>

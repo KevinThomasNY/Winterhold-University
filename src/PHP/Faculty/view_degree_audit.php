@@ -16,7 +16,7 @@ inner join student_major on student_history.student_id = student_major.student_i
 inner join major on major.major_id = student_major.major_id
 inner join semester on semester.semester_id = student_history.semester_id
 inner join course on course.course_id = student_history.course_id
-where student_history.semester_id != "SEMS2022" and student_history.student_id = ?;';
+where student_history.semester_id in (select semester_id from semester where term_status is null) and student_history.student_id = ?;';
 
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute([$student_id]);
@@ -38,15 +38,8 @@ $major_id = $rows['major_id'];
 $number_of_credits = $rows['number_of_credits'];
 $department_name = $rows['department_name'];
 }
-//Below get only the letter grade to calculate gpa
-//gpa is calulated by points divided by number of course taken
-$gradesArray = array();
-$result2 = db_run($db, 'select grade from student_history
-where student_history.semester_id != "SEMS2022" and student_id = ?;', [$student_id]);
-
-while ($rows2 = $result2->fetch()){
-$gradesArray[] = $rows2['grade'];
-}
+//GPA, completed credits and best grades
+$record = academic_record($db, $student_id);
 
 //sum of required courses credits Major
 $result3 = db_run($db, 'select SUM(course_credits) from major_requirements
@@ -57,24 +50,13 @@ while ($rows3 = $result3->fetch()){
 $requiredCourseSum = $rows3['SUM(course_credits)'];
 }
 
-//sum of credits completed
-$result4 = db_run($db, 'select SUM(course_credits) from student_history
-inner join student_major on student_history.student_id = student_major.student_id
-inner join major on major.major_id = student_major.major_id
-inner join semester on semester.semester_id = student_history.semester_id
-inner join course on course.course_id = student_history.course_id
-where student_history.semester_id != "SEMS2022" and student_history.student_id = ?;', [$student_id]);
-
-while ($rows4 = $result4->fetch()){
-$currentCourseSum = $rows4['SUM(course_credits)'];
-}
 //Below is the current courses_statement
 $query_courses2 = 'select * from student_history
 inner join student_major on student_history.student_id = student_major.student_id
 inner join major on major.major_id = student_major.major_id
 inner join semester on semester.semester_id = student_history.semester_id
 inner join course on course.course_id = student_history.course_id
-where student_history.semester_id = "SEMS2022" and student_history.student_id = ?;';
+where student_history.semester_id = (select semester_id from semester where term_status = "current") and student_history.student_id = ?;';
 
 $courses_statement2 = $db->prepare($query_courses2);
 $courses_statement2->execute([$student_id]);
@@ -90,21 +72,12 @@ $courses_statement3->execute([$major_id]);
 $courses3 = $courses_statement3->fetchAll();
 $courses_statement3->closeCursor();
 
-//get all courses student taken
-$completedCoursesArray = array();
-$result5 = db_run($db, 'select course_id from student_history
-inner join semester on semester.semester_id = student_history.semester_id
-where student_history.semester_id != "SEMS2022" and student_history.student_id = ? and (grade != "C-" and  grade != "D+" and  grade != "D" and  grade != "D-" and  grade != "F");', [$student_id]);
-
-while ($rows5 = $result5->fetch()){
-$completedCoursesArray[] = $rows5['course_id'];
-}
 
 //get all in porgress courses student taking
 $inprogressCoursesArray = array();
 $result6 = db_run($db, 'select course_id from student_history
 inner join semester on semester.semester_id = student_history.semester_id
-where student_history.semester_id = "SEMS2022" and student_history.student_id = ?;', [$student_id]);
+where student_history.semester_id = (select semester_id from semester where term_status = "current") and student_history.student_id = ?;', [$student_id]);
 
 while ($rows6 = $result6->fetch()){
 $inprogressCoursesArray[] = $rows6['course_id'];
@@ -195,54 +168,6 @@ if($minor_id != null){
                 </div>
             </nav>
         </header>
-        <?php
-            $gpa = 0.00;
-            $points = 0;
-            $gradesArrayLength = count($gradesArray);
-            if(count($gradesArray) > 0){
-                foreach($gradesArray as $grade){
-                    switch($grade){
-                        case "A":
-                            $points += 4.00;
-                            break;
-                        case "A-":
-                            $points += 3.70;
-                            break;
-                        case "B+":
-                            $points += 3.30;
-                            break;
-                        case "B":
-                            $points += 3.00;
-                            break;
-                        case "B-":
-                            $points += 2.70;
-                            break;
-                        case "C+":
-                            $points += 2.30;
-                            break;
-                        case "C":
-                            $points += 2.00;
-                            break;
-                        case "C-":
-                            $points += 1.70;
-                            break;
-                        case "D+":
-                            $points += 1.30;
-                            break;
-                        case "D":
-                            $points += 1.00;
-                            break;
-                        case "D-":
-                            $points += 0.70;
-                            break;
-                        case "F":
-                            $points += 0.00;
-                            break;
-                    }
-                }
-                $gpa = $points / $gradesArrayLength;
-            }
-        ?>
         <div class="m-8 relative overflow-x-auto shadow-md sm:rounded-lg">
             <div class="py-.5 bg-white hover:bg-gray-100">
                 <h1 class="px-5 py-3 text-xl text-black">Student Information</h1>
@@ -250,8 +175,8 @@ if($minor_id != null){
                 <p class="px-5 py-1 text-base text-gray-600">Student ID: <?php echo e($student_id); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600">Major: <?php echo e($major_name); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600">Deparmtent: <?php echo e($department_name); ?></p>
-                <p class="px-5 py-1 text-base text-green-600">GPA: <?php echo number_format((float)$gpa, 2, '.', ''); ?></p>
-                <p class="px-5 py-1 text-base text-gray-600">Current Completed Credits: <?php echo e($currentCourseSum); ?></p>
+                <p class="px-5 py-1 text-base text-green-600">GPA: <?php echo number_format($record['gpa'], 2, '.', ''); ?></p>
+                <p class="px-5 py-1 text-base text-gray-600">Current Completed Credits: <?php echo e($record['credits']); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600">Major Total Required Credits: <?php echo e($requiredCourseSum); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600"><?php if($minor_id == null){echo "No Minor";}else{echo e("Minor: ".$minor_name);} ?></p>
                 <p class="px-5 py-1 text-base text-gray-600"><?php if($minor_id == null){echo "";}else{echo e("Minor Total Credits: ".$requiredCourseSumMinor);} ?></p>
@@ -346,7 +271,7 @@ if($minor_id != null){
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course3['course_id']); ?> </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course3['course_credits']) ?>  </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course3['min_grade']) ?>  </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-blue-900 whitespace-nowrap dark:text-white"><?php if(in_array($course3['course_id'], $completedCoursesArray)){
+                                    <td class="py-4 px-6 text-sm font-medium text-blue-900 whitespace-nowrap dark:text-white"><?php if(meets_grade($record['grades'][$course3['course_id']] ?? null, $course3['min_grade'])){
                                         ?><svg class="h-8 w-8 text-green-500"  width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">  <path stroke="none" d="M0 0h24v24H0z"/>  <path d="M5 12l5 5l10 -10" /></svg> <?php
                                     } else if(in_array($course3['course_id'], $inprogressCoursesArray)){
                                             echo "In-progress";
@@ -383,7 +308,7 @@ if($minor_id != null){
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($minor['course_id']); ?> </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($minor['course_credits']) ?>  </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($minor['min_grade']) ?>  </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-blue-900 whitespace-nowrap dark:text-white"><?php if(in_array($minor['course_id'], $completedCoursesArray)){
+                                    <td class="py-4 px-6 text-sm font-medium text-blue-900 whitespace-nowrap dark:text-white"><?php if(meets_grade($record['grades'][$minor['course_id']] ?? null, $minor['min_grade'])){
                                         ?><svg class="h-8 w-8 text-green-500"  width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">  <path stroke="none" d="M0 0h24v24H0z"/>  <path d="M5 12l5 5l10 -10" /></svg> <?php
                                     } else if(in_array($minor['course_id'], $inprogressCoursesArray)){
                                             echo "In-progress";

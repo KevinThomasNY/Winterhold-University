@@ -10,8 +10,7 @@ $query_courses = 'select distinct user.user_id, user.first_name, user.last_name,
 inner join faculty on faculty.faculty_id = user.user_id
 inner join department_faculty on department_faculty.faculty_id = faculty.faculty_id
 inner join department on department.department_id = department_faculty.department_id
-inner join faculty_history on faculty.faculty_id = faculty_history.faculty_id
-where user_type = "Faculty";';
+where user_type = "Faculty" and f_rank != "Chair";';
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute();
 $courses = $courses_statement->fetchAll();
@@ -120,8 +119,7 @@ $courses_statement->closeCursor();
                         inner join faculty on faculty.faculty_id = user.user_id
                         inner join department_faculty on department_faculty.faculty_id = faculty.faculty_id
                         inner join department on department.department_id = department_faculty.department_id
-                        inner join faculty_history on faculty.faculty_id = faculty_history.faculty_id
-                        where user_type = "Faculty";';
+                        where user_type = "Faculty" and f_rank != "Chair";';
                         $courses_statement = $db->prepare($query_courses);
                         $courses_statement->execute();
                         $courses = $courses_statement->fetchAll();
@@ -131,9 +129,8 @@ $courses_statement->closeCursor();
                             $query_courses = 'select distinct user.user_id, user.first_name, user.last_name, department.department_name, user.date_of_birth, user.address, user.city, user.state, user.zip from user
                             inner join faculty on faculty.faculty_id = user.user_id
                             inner join department_faculty on department_faculty.faculty_id = faculty.faculty_id
-                            inner join faculty_history on faculty.faculty_id = faculty_history.faculty_id
                             inner join department on department.department_id = department_faculty.department_id
-                            where user_type = "Faculty" and department.department_name = ?;';
+                            where user_type = "Faculty" and f_rank != "Chair" and department.department_name = ?;';
                             $courses_statement = $db->prepare($query_courses);
                             $courses_statement->execute([trim($dep_name, "'")]);
                             $courses = $courses_statement->fetchAll();

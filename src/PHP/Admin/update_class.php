@@ -4,23 +4,27 @@ require_role('Admin');
 ?>
 <!-- View the student address and edit info --> <?php 
 
-$crn = $_POST['crn'];
-$first_name = $_POST['first_name'];
-$last_name = $_POST['last_name'];
-$day_id = $_POST['day_id'];
-$period_start = $_POST['period_start'];
-$period_end = $_POST['period_end'];
+$crn = $_POST['crn'] ?? 0;
+$problems = null;
+if (isset($_POST['faculty_id'])) {
+    $problems = update_class($db, $crn, $_POST['faculty_id'], $_POST['time_slot_id'] ?? '', $_POST['room'] ?? '', $_POST['seats'] ?? 0);
+}
 
 //The below query is used to get all details from class section
-$result = db_run($db, 'select * from class_section where crn = ?;', [$crn]);
-
-while ($rows = $result->fetch()){
-    $course_name = $rows['course_name'];
-    $faculty_id = $rows['faculty_id'];
-    $time_slot_id = $rows['time_slot_id'];
-    $available_seats = $rows['available_seats'];
-    $room_id = $rows['room_id'];
+$class = db_run($db, 'select class_section.*, first_name, last_name, ts_day.day_id, period_start, period_end from class_section
+inner join user on user.user_id = class_section.faculty_id
+inner join time_slot on time_slot.time_slot_id = class_section.time_slot_id
+inner join ts_day on ts_day.time_slot_day = time_slot.day_id
+inner join period on period.period_id = time_slot.period_id
+where crn = ?;', [$crn])->fetch(PDO::FETCH_ASSOC);
+if (!$class) {
+    deny(404, 'This class does not exist.');
 }
+[
+    'course_name' => $course_name, 'faculty_id' => $faculty_id, 'first_name' => $first_name, 'last_name' => $last_name,
+    'time_slot_id' => $time_slot_id, 'day_id' => $day_id, 'period_start' => $period_start, 'period_end' => $period_end,
+    'room_id' => $room_id, 'available_seats' => $available_seats,
+] = $class;
 
 ?>
 <!DOCTYPE html>
@@ -78,8 +82,7 @@ while ($rows = $result->fetch()){
             inner join faculty on faculty.faculty_id = user.user_id
             inner join department_faculty on department_faculty.faculty_id = faculty.faculty_id
             inner join department on department.department_id = department_faculty.department_id
-            inner join faculty_history on faculty.faculty_id = faculty_history.faculty_id
-            where faculty.faculty_id != ? and user_type = "Faculty";';
+            where faculty.faculty_id != ? and user_type = "Faculty" and f_rank != "Chair";';
             $faculty_statement = $db->prepare($query_faculty);
             $faculty_statement->execute([$faculty_id]);
             $facultys = $faculty_statement->fetchAll();
@@ -87,11 +90,6 @@ while ($rows = $result->fetch()){
             ?> <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
             <!-- Passing Hidden Inputs -->
             <input type="hidden" name="crn" value="<?= e($crn); ?>" />
-            <input type="hidden" name="first_name" value="<?= e($first_name); ?>" />
-            <input type="hidden" name="last_name" value="<?= e($last_name); ?>" />
-            <input type="hidden" name="day_id" value="<?= e($day_id); ?>" />
-            <input type="hidden" name="period_start" value="<?= e($period_start); ?>" />
-            <input type="hidden" name="period_end" value="<?= e($period_end); ?>" />
             <!-- Faculty drop down -->
             <h2 class="mx-8 mt-5 text-white">Change Professor:</h2>
             <div class="mx-8 relative inline-block w-100 text-gray-700">
@@ -145,102 +143,19 @@ while ($rows = $result->fetch()){
                 </div>
             </div>
             <!-- Select seat amount -->
-            <h2 class="mx-8 mt-5 text-white">Change Seats Available:</h2>
+            <h2 class="mx-8 mt-5 text-white">Change Class Size (<?= $available_seats - seats_left($db, $crn, $available_seats) ?> enrolled):</h2>
             <input type="number" value="<?php echo e($available_seats) ?>" name="seats" class=" mx-8 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-30 p-2.5" min="1" max="30" required>
             <!-- Submit Button -->
             <input class=" mx-8 block mt-5" type="submit" value="Update"></p>
-        </form> <?php
-        // Execute the code in if statement when admin submits the form
-        if(isset($_POST['faculty_id'])){
-            //Save the form data VALUES
-            $f_faculty_id = $_POST['faculty_id'];
-            $f_time_slot_id = $_POST['time_slot_id'];
-            $f_room = $_POST['room'];
-            $f_seats = $_POST['seats'];
-            //Check if Professor, time, & room are all the same.
-            //Therefore, don't have to update faculty_history
-            if($faculty_id == $f_faculty_id && $time_slot_id == $f_time_slot_id && $room_id == $f_room){
-                $query = 'update class_section set available_seats = ? where crn = ?';
-                if($f_seats != $available_seats){
-                    ?> <h2 class="mx-8 mt-5 text-white">Available Seats Updated</h2> <?php
-                }
-                $stmt = $db->prepare($query);
-                $stmt->execute([$f_seats, $crn]);
-            }
-            else{
-                //Check if professor has room to teach.
-                //The below query is used to get current class amount
-                    $result = db_run($db, 'select count(crn) as count
-                    from class_section
-                    where semester_id = "SEMF2022" and faculty_id = ?;', [$f_faculty_id]);
-
-                    while ($rows = $result->fetch()){
-                    $current_classes = $rows['count'];
-                    }
-                    ?> <h2 class="mx-8 mt-5 text-white">This Professor is currently teaching <?php echo e($current_classes); ?> classes</h2> <?php    
-                    // echo "This Professor is currently teaching " . $current_classes . " classes";
-                    // echo "<br>";
-                    if((($current_classes == 2) && ($faculty_id != $f_faculty_id)) || (($current_classes == 4) && ($faculty_id != $f_faculty_id)) ){
-                    ?> <h2 class="mx-8 mt-5 text-white">This Professor's schedule is currently full. <span class="text-red-500"> Select another professor.</span></h2> <?php  
-                        // echo "This Professor's schedule is currently full. Select another professor.";
-                        // echo "<br>";
-                    } 
-                    else{               
-                        //Check for a time conflict
-                        //Get Professor's current time slots
-                        $tsArray = array();
-                        $result2 = db_run($db, 'select time_slot_id from class_section where faculty_id = ? and semester_id = "SEMF2022"', [$f_faculty_id]);
-                        //the professors timeslots are stored in an array
-                        while ($rows2 = $result2->fetch()){
-                        $tsArray[] = $rows2['time_slot_id'];
-                        } 
-                        //check if form value time_slot is in the array.
-                        if(in_array("$f_time_slot_id",$tsArray)){
-                            ?> <h2 class="mx-8 mt-5 text-white">Time Conflict, Professor is teaching another class at the same time and day.</h2> <?php                    
-                        }else{
-                            //There is not a time conflict, procede
-                            ?> <h2 class="mx-8 mt-5 text-white">The Professor is free to teach at this time and day.</h2> <?php
-                            //Check if there is a room & time conflict
-                            $ser = $db->prepare('select * from class_section 
-                            where semester_id = "SEMS2022" and time_slot_id = ? and room_id = ?');
-                            $ser->execute([$f_time_slot_id, $f_room]);
-                            $count = $ser->rowCount();
-                            if($count == 0){
-                                //room-time is avaialable
-                                //Delete the old faculty from faculty_history
-                                $query = 'DELETE from faculty_history where crn = ?';
-                                $stmt = $db->prepare($query);
-                                $stmt->execute([$crn]);
-                                //Insert new faculty_id into faculty_history
-                                //Get course_id
-                                $result = db_run($db, 'select course_id from course where course_name = ?', [$course_name]);
-                                while ($rows = $result->fetch()){
-                                $course_id = $rows['course_id'];
-                                }
-                                //Search for Building_id
-                                $result = db_run($db, 'select building_id from room
-                                where room_id = ?;', [$f_room]);
-                                //Get building_id
-                                while ($rows = $result->fetch()){
-                                $building_id = $rows['building_id'];
-                                }                                                                   
-                                $query = "INSERT into faculty_history values (?, ?, 'SEMF2022', ?)";
-                                $stmt = $db->prepare($query);
-                                $stmt->execute([$f_faculty_id, $crn, $course_id]);                        
-                                //Update the Master Schedule
-                                $query = 'UPDATE class_section set time_slot_id = ?, building_id = ?, room_id = ?, faculty_id = ?, available_seats = ? where crn = ?';
-                                $stmt = $db->prepare($query);
-                                $stmt->execute([$f_time_slot_id, $building_id, $f_room, $f_faculty_id, $f_seats, $crn]);
-                                ?> <h2 class="mx-8 mt-5 text-white">No room/time conflict, <span class="text-green-500">Class Updated!</span></h2> <?php                  
-                            }
-                            else{
-                                ?> <h2 class="mx-8 mt-5 text-white">Another class is teaching in the same room at the same time. <span class="text-red-500"> Class was not updated!</span></h2> <?php
-                            }
-                        }
-                }               
-            }
-        }
-        ?> <footer class=" p-4 bg-white rounded-lg shadow md:flex md:items-center md:justify-between md:p-6 dark:bg-gray-800">
+        </form>
+        <?php if ($problems) : foreach ($problems as $problem) : ?>
+        <h2 class="mx-8 mt-5 text-white"><?= e($problem) ?></h2>
+        <?php endforeach; ?>
+        <h2 class="mx-8 mt-5 text-white"><span class="text-red-500">Class was not updated!</span></h2>
+        <?php elseif ($problems === []) : ?>
+        <h2 class="mx-8 mt-5 text-white"><span class="text-green-500">Class Updated!</span></h2>
+        <?php endif; ?>
+        <footer class=" p-4 bg-white rounded-lg shadow md:flex md:items-center md:justify-between md:p-6 dark:bg-gray-800">
             <span class="text-sm text-gray-500 sm:text-center dark:text-gray-400">© 2022 <a href="../../home.html" class="hover:underline">Winterhold University</a>. All Rights Reserved. </span>
             <ul class="flex flex-wrap items-center mt-3 text-sm text-gray-500 dark:text-gray-400 sm:mt-0">
                 <li>

@@ -2,12 +2,10 @@
 require __DIR__ . '/../auth.php';
 require_role('Admin');
 
-$query_courses = 'select * from minor
-inner join department on minor.department_id = department.department_id;';
-$courses_statement = $db->prepare($query_courses);
-$courses_statement->execute();
-$courses = $courses_statement->fetchAll();
-$courses_statement->closeCursor();
+$problems = null;
+if (isset($_POST['time_slot_id'])) {
+    $problems = add_class($db, $_POST['course_name'], $_POST['faculty_id'], $_POST['time_slot_id'], $_POST['room'] ?? '', $_POST['seats'] ?? 0);
+}
 
 ?>
 <!DOCTYPE html>
@@ -97,8 +95,7 @@ $courses_statement->closeCursor();
             inner join faculty on faculty.faculty_id = user.user_id
             inner join department_faculty on department_faculty.faculty_id = faculty.faculty_id
             inner join department on department.department_id = department_faculty.department_id
-            inner join faculty_history on faculty.faculty_id = faculty_history.faculty_id
-            where user_type = "Faculty";';
+            where user_type = "Faculty" and f_rank != "Chair";';
             $faculty_statement = $db->prepare($query_faculty);
             $faculty_statement->execute();
             $facultys = $faculty_statement->fetchAll();
@@ -125,46 +122,20 @@ $courses_statement->closeCursor();
            $faculty_id = $_POST['faculty_id'];
            echo e("Course selected: " . $course_name);
            echo "<br>";
-           //The below query is used to get current class amount
-            $result = db_run($db, 'select count(crn) as count
-            from class_section
-            where semester_id = "SEMF2022" and faculty_id = ?;', [$faculty_id]);
-
-            while ($rows = $result->fetch()){
-            $current_classes = $rows['count'];
-            }
-            echo e("This Professor is currently teaching " . $current_classes . " classes");
-            echo "<br>";
-            if($current_classes == 2 || $current_classes == 4){
-                echo "This Professor's schedule is currently full. Select another professor.";
-                echo "<br>";
-            }else{
-                echo "This Professor's schedule is not full. Below are the available times for this professor";
-                echo "<br>";
-                //The below query is used to get time slots
-                $tsArray = array();
-                $result2 = db_run($db, 'select time_slot.time_slot_id from faculty_history
-                inner join class_section on class_section.crn = faculty_history.crn
-                inner join time_slot on class_section.time_slot_id = time_slot.time_slot_id
-                where faculty_history.semester_id = "SEMS2022" and faculty_history.faculty_id = ?;', [$faculty_id]);
-                //get student current timeslots
-                while ($rows2 = $result2->fetch()){
-                $tsArray[] = $rows2['time_slot_id'];
-                }
-                //Get timeslots not used by professor
-                $placeholders = implode(',', array_fill(0, max(1, count($tsArray)), '?'));
-                // Get Free Time slots
-                $query_ts = 'select time_slot.time_slot_id, ts_day.day_id, period.period_start, period.period_end from time_slot
+           $teaching = scheduled_classes($db, 'faculty_id', $faculty_id);
+           $limit = teaching_limit($db, $faculty_id);
+           echo e("This Professor is teaching " . count($teaching) . " of $limit classes in " . term_label(term($db, 'registration')));
+           echo "<br>";
+           if (count($teaching) >= $limit) {
+               echo "This Professor's schedule is currently full. Select another professor.";
+           } else {
+               echo "Below are the available times for this professor";
+               $tss = $db->query('select time_slot.time_slot_id, ts_day.day_id, period.period_start, period.period_end from time_slot
                 inner join ts_day on time_slot.day_id = ts_day.time_slot_day
-                inner join day on ts_day.day_id = day.day_id
                 inner join period on period.period_id = time_slot.period_id
-                where time_slot.time_slot_id  NOT IN ('.$placeholders.') order by ts_day.day_id;'; // only question marks are inserted here
-                $ts_statement = $db->prepare($query_ts);
-                $ts_statement->execute($tsArray ?: ['']);
-                $tss = $ts_statement->fetchAll();
-                $ts_statement->closeCursor();
-                echo "<br>";
-                } ?>
+                order by ts_day.day_id, time_slot.period_id;')->fetchAll();
+               $tss = array_filter($tss, fn ($ts) => !clashing_class($db, $ts['time_slot_id'], $teaching));
+           ?>
             <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
             <input type="hidden" name="faculty_id" value="<?= e($faculty_id); ?>" />
             <input type="hidden" name="course_name" value="<?= e($course_name); ?>" />
@@ -209,61 +180,14 @@ $courses_statement->closeCursor();
             <input type="number" name="seats" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-30 p-2.5" min="1" max="30" required>
             <input class="block mt-5" type="submit" value="Submit"></p>
         </form>
-      <?php  } ?>
-
-        <?php
-            if(isset($_POST['time_slot_id'])){
-                $faculty_id = $_POST['faculty_id'];
-                $course_name = $_POST['course_name'];
-                $time_slot_id =  $_POST['time_slot_id'];
-                $room_id = $_POST['room'];
-                $seats = $_POST['seats'];
-                //Search for Building_id
-                $result = db_run($db, 'select building_id from room
-                where room_id = ?;', [$room_id]);
-                //Get building_id
-                while ($rows = $result->fetch()){
-                $building_id = $rows['building_id'];
-                }
-                //Check if building_id is available
-                $ser = $db->prepare('select * from class_section 
-                where semester_id = "SEMS2022" and time_slot_id = ? and room_id = ?');
-                $ser->execute([$time_slot_id, $room_id]);
-                $count = $ser->rowCount();
-                if($count == 0){
-                    //room is avaialable
-                $ser = $db->prepare('select * from class_section 
-                where semester_id = "SEMS2022" and course_name = ?');
-                $ser->execute([$course_name]);
-                $section = $ser->rowCount();
-                $section = $section + 1;
-                //find largest crn
-                $result = $db->query('select MAX(crn) as crn from class_section');
-                //Get crn
-                while ($rows = $result->fetch()){
-                $crn = $rows['crn'];
-                }
-                $crn = $crn + 5;
-                //Get course_id
-                $result = db_run($db, 'select course_id from course where course_name = ?', [$course_name]);
-                //Get crn
-                while ($rows = $result->fetch()){
-                $course_id = $rows['course_id'];
-                }
-                $query = "insert into class_section values (?, ?, ?, ?, ?, ?, 'SEMF2022', ?, ?)";
-                $stmt = $db->prepare($query);
-                $stmt->execute([$crn, $course_name, $section, $faculty_id, $building_id, $room_id, $time_slot_id, $seats]);
-                $query = "insert into faculty_history values (?, ?, 'SEMF2022', ?)";
-                $stmt = $db->prepare($query);
-                $stmt->execute([$faculty_id, $crn, $course_id]);
-                        ?> <h2 class="mx-8 mt-5 text-white"><span class="text-green-500">Class Added!</span></h2> <?php   
-                }
-                
-                else{
-                        ?> <h2 class="mx-8 mt-5 text-white">Another class is teaching in the same room at the same time. <span class="text-red-500"> Class was not added!</span></h2> <?php
-                }
-            }
-        ?>
+      <?php  } } ?>
+        <?php if ($problems) : foreach ($problems as $problem) : ?>
+        <h2 class="mx-8 mt-5 text-white"><?= e($problem) ?></h2>
+        <?php endforeach; ?>
+        <h2 class="mx-8 mt-5 text-white"><span class="text-red-500">Class was not added!</span></h2>
+        <?php elseif ($problems === []) : ?>
+        <h2 class="mx-8 mt-5 text-white"><span class="text-green-500">Class Added!</span></h2>
+        <?php endif; ?>
         <footer class="p-4 bg-white rounded-lg shadow md:flex md:items-center md:justify-between md:p-6 dark:bg-gray-800">
             <span class="text-sm text-gray-500 sm:text-center dark:text-gray-400">© 2022 <a href="../../home.html" class="hover:underline">Winterhold University</a>. All Rights Reserved. </span>
             <ul class="flex flex-wrap items-center mt-3 text-sm text-gray-500 dark:text-gray-400 sm:mt-0">

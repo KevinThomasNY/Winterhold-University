@@ -2,6 +2,11 @@
 require __DIR__ . '/../auth.php';
 require_role('Student');
 
+//All semesters, the current one first
+$semesters = $db->query('select * from semester order by term_status <=> "current" desc, semester_year desc, semester_id')->fetchAll();
+//Free seats only matter for the current and the registration semester
+$open = array_flip([term($db, 'current')['semester_name'], term($db, 'registration')['semester_name']]);
+
 $query_courses = 'select class_section.crn, class_section.course_name, course.course_id, department.department_name,  class_section.section, user.first_name, user.last_name, building.building_name, room.room_number, ts_day.day_id, period.period_start, period.period_end, semester.semester_name, class_section.available_seats   from class_section
 inner join department_faculty on class_section.faculty_id = department_faculty.faculty_id
 inner join department on department_faculty.department_id = department.department_id
@@ -14,7 +19,7 @@ inner join time_slot on class_section.time_slot_id = time_slot.time_slot_id
 inner join ts_day on time_slot.day_id = ts_day.time_slot_day
 inner join period on time_slot.period_id = period.period_id
 inner join semester on class_section.semester_id = semester.semester_id
-where class_section.semester_id = "SEMS2022"
+where class_section.semester_id = (select semester_id from semester where term_status = "current")
 order by course.course_id';
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute();
@@ -121,18 +126,8 @@ $courses_statement->closeCursor();
             <div class="relative inline-block w-100 text-gray-700">
                 <h2 class="text-white">Select Semester:</h2>
                 <select id="s_sem" name="semester_name" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="'SEMS2022'">Spring 2022</option>
-                    <option value="'SEMF2022'">Fall 2022</option>
-                    <option value="'SEMF2021'">Fall 2021</option>
-                    <option value="'SEMS2021'">Spring 2021</option>
-                    <option value="'SEMF2020'">Fall 2020</option>
-                    <option value="'SEMS2020'">Spring 2020</option>
-                    <option value="'SEMF2019'">Fall 2019</option>
-                    <option value="'SEMS2019'">Spring 2019</option>
-                    <option value="'SEMF2018'">Fall 2018</option>
-                    <option value="'SEMS2018'">Spring 2018</option>
-                    <option value="'SEMF2017'">Fall 2017</option>
-                    <option value="'SEMS2017'">Spring 2017</option>
+                    <?php foreach ($semesters as $semester) : ?><option value="'<?= e($semester['semester_id']) ?>'"><?= e(term_label($semester)) ?></option>
+                    <?php endforeach; ?>
                 </select>
                 <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
                     <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
@@ -218,48 +213,9 @@ $courses_statement->closeCursor();
                     $courses_statement->closeCursor();
                 }
             }
-        ?> <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800"> <?php 
-            if(!isset($_POST['semester_name'])){ 
-               echo 'Master Schedule Spring 2022' ?> <?php } else { 
-               switch($_POST['semester_name']){
-                   case "'SEMF2022'":
-                        echo 'Master Schedule Fall 2022';
-                        break;
-                   case "'SEMS2022'":
-                        echo 'Master Schedule Spring 2022';
-                        break;
-                   case "'SEMF2021'":
-                        echo 'Master Schedule Fall 2021';
-                        break;
-                   case "'SEMS2021'":
-                        echo 'Master Schedule Spring 2021';
-                        break;
-                   case "'SEMF2020'":
-                        echo 'Master Schedule Fall 2020';
-                        break;
-                   case "'SEMS2020'":
-                        echo 'Master Schedule Spring 2020';
-                        break;
-                   case "'SEMF2019'":
-                        echo 'Master Schedule Fall 2019';
-                        break;
-                   case "'SEMS2019'":
-                        echo 'Master Schedule Spring 2019';
-                        break;
-                   case "'SEMF2018'":
-                        echo 'Master Schedule Fall 2018';
-                        break;
-                   case "'SEMS2018'":
-                        echo 'Master Schedule Spring 2018';
-                        break;
-                   case "'SEMF2017'":
-                        echo 'Master Schedule Fall 2017';
-                        break;
-                   case "'SEMS2017'":
-                        echo 'Master Schedule Spring 2017';
-                        break;
-               }
-           } ?> </span>
+        ?> <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800"> <?php
+            $shown = array_column($semesters, null, 'semester_id')[trim($_POST['semester_name'] ?? '', "'")] ?? term($db, 'current');
+            echo e('Master Schedule ' . term_label($shown)); ?> </span>
         <div class="mx-8 my-4 flex flex-col">
             <table id="example">
                 <thead>
@@ -295,26 +251,7 @@ $courses_statement->closeCursor();
                         $str = $course['semester_name'];
                         echo e(substr($str, 0, strlen($str) - 2). ' '. substr($str,strlen($str)-2));
                         ?> </td>
-                        <td><?php
-                        $result = db_run($db, 'SELECT count(crn)
-                        FROM student_history
-                        WHERE crn = ?;', [$course['crn']]);
-
-                        while ($rows = $result->fetch()){
-                            $numCrn = $rows['count(crn)'];
-                        }
-                            if( $course['semester_name'] == "Fall22"){
-                                echo e($course['available_seats']);
-                            }else if($course['semester_name'] == "Spring22"){
-                                $avaSeats =    $course['available_seats'] - $numCrn;
-                                if($avaSeats < 0 ){
-                                    echo "0";
-                                }else{
-                                    echo e($avaSeats);
-                                }
-                            }
-                            else echo "No Seats Available";
-                         ?> </td>
+                        <td><?php echo isset($open[$course['semester_name']]) ? seats_left($db, $course['crn'], $course['available_seats']) : 'No Seats Available'; ?> </td>
                     </tr><?php endforeach; ?> </tbody>
             </table>
         </div>

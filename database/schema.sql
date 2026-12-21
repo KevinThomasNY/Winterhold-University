@@ -6,6 +6,10 @@
 --   * forgot_pw is new; the dump predates it.
 --   * login.email is unique and login.password is long enough to hold a hash.
 --   * The enrollment table is gone; no page ever used it.
+--   * semester.term_status marks the current semester and the one open for
+--     registration. All other semesters are in the past.
+--   * class_section.available_seats is the size of the class. Free seats are
+--     that number minus the enrolled students.
 
 CREATE TABLE `user` (
   `user_id` int NOT NULL,
@@ -140,8 +144,10 @@ CREATE TABLE `semester` (
   `registration_date` varchar(20) NOT NULL,
   `drop_course` varchar(20) NOT NULL,
   `grade_due` varchar(20) NOT NULL,
+  `term_status` enum('current', 'registration') DEFAULT NULL,
   PRIMARY KEY (`semester_id`),
-  UNIQUE KEY (`semester_name`)
+  UNIQUE KEY (`semester_name`),
+  UNIQUE KEY (`term_status`)
 );
 
 CREATE TABLE `hold` (

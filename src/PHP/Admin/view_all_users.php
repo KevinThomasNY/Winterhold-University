@@ -128,14 +128,14 @@ $courses_statement->closeCursor();
                     $user_type = $_POST['user_type'];
 
                     if($user_type == "'All Users'"){
-                        $query_courses = 'select user.user_id, user.first_name, user.last_name, user.date_of_birth, user.address, user.city, user.state, user.zip, user.user_type, login.email from user inner join login on login.user_id = user.user_id';
+                        $query_courses = 'select user.user_id, user.first_name, user.last_name, user.date_of_birth, user.address, user.city, user.state, user.zip, user.user_type, login.email from user inner join login on login.user_id = user.user_id order by user.user_id';
                         $courses_statement = $db->prepare($query_courses);
                         $courses_statement->execute();
                         $courses = $courses_statement->fetchAll();
                         $courses_statement->closeCursor();
                     }
                     else {
-                    $query_courses = 'select user.user_id, user.first_name, user.last_name, user.date_of_birth, user.address, user.city, user.state, user.zip, user.user_type, login.email from user inner join login on login.user_id = user.user_id where user.user_type = ?;';
+                    $query_courses = 'select user.user_id, user.first_name, user.last_name, user.date_of_birth, user.address, user.city, user.state, user.zip, user.user_type, login.email from user inner join login on login.user_id = user.user_id where user.user_type = ? order by user.user_id';
                     $courses_statement = $db->prepare($query_courses);
                     $courses_statement->execute([trim($user_type, "'")]);
                     $courses = $courses_statement->fetchAll();

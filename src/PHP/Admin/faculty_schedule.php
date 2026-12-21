@@ -11,19 +11,19 @@ inner join time_slot on class_section.time_slot_id = time_slot.time_slot_id
 inner join ts_day on time_slot.day_id = ts_day.time_slot_day
 inner join period on time_slot.period_id = period.period_id
 inner join course on class_section.course_name = course.course_name
-where faculty_history.faculty_id = ? and faculty_history.semester_id = "SEMS2022";';
+where faculty_history.faculty_id = ? and faculty_history.semester_id = (select semester_id from semester where term_status = "current");';
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute([$user_id]);
 $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
-//Fall 2022
+//Registration semester
 $query_courses2 = 'select faculty_history.crn, course.course_name, course.course_id, course.course_credits, class_section.section, ts_day.day_id, period.period_start, period.period_end from faculty_history
 inner join class_section on faculty_history.crn = class_section.crn
 inner join time_slot on class_section.time_slot_id = time_slot.time_slot_id
 inner join ts_day on time_slot.day_id = ts_day.time_slot_day
 inner join period on time_slot.period_id = period.period_id
 inner join course on class_section.course_name = course.course_name
-where faculty_history.faculty_id = ? and faculty_history.semester_id = "SEMF2022";';
+where faculty_history.faculty_id = ? and faculty_history.semester_id = (select semester_id from semester where term_status = "registration");';
 $courses_statement2 = $db->prepare($query_courses2);
 $courses_statement2->execute([$user_id]);
 $courses2 = $courses_statement2->fetchAll();
@@ -98,7 +98,7 @@ $courses_statement2->closeCursor();
         
 
         
-        <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Schedule For Spring 2022</span>
+        <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Schedule For <?= e(term_label(term($db, 'current'))) ?></span>
         <div class="mx-8 my-7 flex flex-col">
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
                 <div class="inline-block py-2 min-w-full sm:px-6 lg:px-8">
@@ -136,7 +136,7 @@ $courses_statement2->closeCursor();
                 </div>
             </div>
         </div>
-        <span class="mx-8  bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Schedule For Fall 2022</span>
+        <span class="mx-8  bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Schedule For <?= e(term_label(term($db, 'registration'))) ?></span>
         <div class="mx-8 m-4 flex flex-col">
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
                 <div class="inline-block py-2 min-w-full sm:px-6 lg:px-8">

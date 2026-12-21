@@ -35,22 +35,14 @@ $courses_statement->closeCursor();
 <?php
     if ($_SERVER["REQUEST_METHOD"] == "POST")
     {
-        $major_id = trim($_POST['major_id']);
+        $major_id = $_POST['major_id'] ?? 0;
         $student_id = $_SESSION['sess_user_id'];
-
-        if ($major_id == 0)
-        {
-            header('location:./view_degree.php');
-            die();
+        $problems = $major_id ? change_major($db, $student_id, $major_id) : [];
+        if ($problems) {
+            deny(400, implode(' ', $problems));
         }
-
-        $date = date("m/d/Y");
-
-        $query = 'update `student_major` set major_id = ? where student_id = ?';
-        $stmt = $db->prepare($query);
-        $stmt->execute([$major_id, $student_id]);
-
-        header('location:./view_degree.php');
+        header('Location: ./view_degree.php');
+        exit;
     }
 ?>
 <style>

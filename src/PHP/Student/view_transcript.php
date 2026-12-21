@@ -13,7 +13,7 @@ inner join student_major on student_history.student_id = student_major.student_i
 inner join major on major.major_id = student_major.major_id
 inner join semester on semester.semester_id = student_history.semester_id
 inner join course on course.course_id = student_history.course_id
-where student_history.semester_id != "SEMS2022" and student_history.student_id = ?;';
+where student_history.semester_id in (select semester_id from semester where term_status is null) and student_history.student_id = ?;';
 
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute([$student_id]);
@@ -38,22 +38,15 @@ $department_name = $rows['department_name'];
 $minor_id = null;
 $result = db_run($db, 'SELECT minor.minor_id, minor.minor_name
 FROM student_minor inner join minor on student_minor.minor_id = minor.minor_id
-WHERE EXISTS
-(SELECT minor.minor_id, minor.minor_name FROM student_minor inner join minor on student_minor.minor_id = minor.minor_id WHERE student_id = ?);', [$student_id]);
+WHERE student_id = ?;', [$student_id]);
 
 while ($rows = $result->fetch()){
     $minor_id = $rows['minor_id'];
     $minor_name = $rows['minor_name'];
 }
 
-//Gpa Calculations
-$gradesArray = array();
-$result2 = db_run($db, 'select grade from student_history
-where student_history.semester_id != "SEMS2022" and student_id = ?;', [$student_id]);
-
-while ($rows2 = $result2->fetch()){
-$gradesArray[] = $rows2['grade'];
-}
+//GPA, completed credits and best grades
+$record = academic_record($db, $student_id);
 
 
 ?>
@@ -111,54 +104,6 @@ $gradesArray[] = $rows2['grade'];
                 </div>
             </nav>
         </header>
-        <?php
-            $gpa = 0.00;
-            $points = 0;
-            $gradesArrayLength = count($gradesArray);
-            if(count($gradesArray) > 0){
-                foreach($gradesArray as $grade){
-                    switch($grade){
-                        case "A":
-                            $points += 4.00;
-                            break;
-                        case "A-":
-                            $points += 3.70;
-                            break;
-                        case "B+":
-                            $points += 3.30;
-                            break;
-                        case "B":
-                            $points += 3.00;
-                            break;
-                        case "B-":
-                            $points += 2.70;
-                            break;
-                        case "C+":
-                            $points += 2.30;
-                            break;
-                        case "C":
-                            $points += 2.00;
-                            break;
-                        case "C-":
-                            $points += 1.70;
-                            break;
-                        case "D+":
-                            $points += 1.30;
-                            break;
-                        case "D":
-                            $points += 1.00;
-                            break;
-                        case "D-":
-                            $points += 0.70;
-                            break;
-                        case "F":
-                            $points += 0.00;
-                            break;
-                    }
-                }
-                $gpa = $points / $gradesArrayLength;
-            }
-        ?>
         <div class="m-8 relative overflow-x-auto shadow-md sm:rounded-lg">
             <div class="py-.5 bg-white hover:bg-gray-100">
                 <h1 class="px-5 py-3 text-xl text-black">Student Information</h1>
@@ -166,7 +111,7 @@ $gradesArray[] = $rows2['grade'];
                 <p class="px-5 py-1 text-base text-gray-600">Student ID: <?php echo e($student_id); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600">Major: <?php echo e($major_name); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600">Deparmtent: <?php echo e($department_name); ?></p>
-                <p class="px-5 py-1 text-base text-green-600">GPA: <?php echo number_format((float)$gpa, 2, '.', ''); ?></p>
+                <p class="px-5 py-1 text-base text-green-600">GPA: <?php echo number_format($record['gpa'], 2, '.', ''); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600"><?php if($minor_id == null){echo "No Minor";}else{echo e("Minor: ".$minor_name);} ?></p>
             </div>
         </div>

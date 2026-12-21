@@ -145,7 +145,7 @@
                 if($student_type == 'Undergraduate'){
                     $url = "changemajorsminors.php";
                 }else{
-                    $url = "changemajors.phpp";
+                    $url = "changemajors.php";
                 }
             ?>
             <li>

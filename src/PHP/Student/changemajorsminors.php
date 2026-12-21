@@ -34,67 +34,18 @@ $courses_statement->closeCursor();
 <body> <?php
     if ($_SERVER["REQUEST_METHOD"] == "POST")
     {
-        $major_id = trim($_POST['major_id']);
-        $minor_id = trim($_POST['minor_id']);
+        $major_id = $_POST['major_id'] ?? 0;
+        $minor_id = $_POST['minor_id'] ?? 0;
         $student_id = $_SESSION['sess_user_id'];
-
-        if (($major_id != 0) && ($minor_id == 0))
-        {
-            $date = date("m/d/Y");
-            $query = 'update `student_major` set major_id = ? where student_id = ?';
-            $stmt = $db->prepare($query);
-            $stmt->execute([$major_id, $student_id]);
-            header('location:./view_degree.php');
-            die();
+        $problems = $major_id ? change_major($db, $student_id, $major_id) : [];
+        if (!$problems && $minor_id) {
+            $problems = change_minor($db, $student_id, $minor_id);
         }
-        else if (($major_id == 0) && ($minor_id != 0)){
-            $date = date("m/d/Y");
-            #check if minor already exits.
-            $result2 = $db->prepare('select * from student_minor where student_id = ?;');
-            $result2->execute([$student_id]);
-            $count = $result2->rowCount();
-            if($count > 0){
-                $query = 'update student_minor set minor_id = ? where student_id = ?';
-                $stmt = $db->prepare($query);
-                $stmt->execute([$minor_id, $student_id]);
-                echo e($student_id);
-                header('location:./view_degree.php');
-                die();
-            }else{
-                $query = 'insert into student_minor (minor_id, student_id, date_added) values (?, ?, ?)';
-                $stmt = $db->prepare($query);
-                $stmt->execute([$minor_id, $student_id, $date]);
-                header('location:./view_degree.php');
-                die();
-            }
+        if ($problems) {
+            deny(400, implode(' ', $problems));
         }
-        else if (($major_id != 0) && ($minor_id != 0)){
-            $date = date("m/d/Y");
-            $query = 'update `student_major` set major_id = ? where student_id = ?';
-            $stmt = $db->prepare($query);
-            $stmt->execute([$major_id, $student_id]);
-
-            #check if minor already exits.
-            $result2 = $db->prepare('select * from student_minor where student_id = ?;');
-            $result2->execute([$student_id]);
-            $count = $result2->rowCount();
-            if($count > 0){
-                $query = 'update `student_minor` set minor_id = ? where student_id = ?';
-                $stmt = $db->prepare($query);
-                $stmt->execute([$minor_id, $student_id]);
-                header('location:./view_degree.php');
-                die();
-            }else{
-                $query = 'insert into student_minor (minor_id, student_id, date_added) values (?, ?, ?)';
-                $stmt = $db->prepare($query);
-                $stmt->execute([$minor_id, $student_id, $date]);
-                header('location:./view_degree.php');
-                die();
-            }
-        }
-
-        header('location:./view_degree.php');
-        die();
+        header('Location: ./view_degree.php');
+        exit;
     }
 ?> <style>
         .error {

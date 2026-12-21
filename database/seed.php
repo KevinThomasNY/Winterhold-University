@@ -7,8 +7,8 @@
 // The random seed is fixed, so every run produces the same data. All people are
 // invented and every email uses the reserved .example domain.
 //
-// The app has 2022 written into it, so the data does too: Spring 2022 is the
-// current semester and Fall 2022 is open for registration.
+// Spring 2022 is the current semester and Fall 2022 is open for registration.
+// The app reads both from semester.term_status.
 
 declare(strict_types=1);
 
@@ -220,6 +220,9 @@ insert($db, 'faculty', $faculty);
 insert($db, 'department', $departmentRows);
 insert($db, 'department_faculty', $departmentFaculty);
 runSqlFile($db, 'catalog.sql');
+$setTerm = $db->prepare('UPDATE semester SET term_status = ? WHERE semester_id = ?');
+$setTerm->execute(['current', CURRENT]);
+$setTerm->execute(['registration', REGISTRATION]);
 $users = $logins = [];
 
 // ---------------------------------------------------------------- catalog
@@ -396,10 +399,6 @@ foreach (TERMS as $termIndex => $term) {
             };
             $enrollments[] = [$studentId, $sectionCrn, $term, $section['course'], $grade];
 
-            if ($term === REGISTRATION) {
-                // Pages show this number as-is for Fall 2022.
-                $sections[$sectionCrn][8]--;
-            }
             if ($term === CURRENT) {
                 $student['credits'] += $courses[$section['course']]['credits'];
                 foreach (['02/07/2022', '02/14/2022', '02/21/2022', '02/28/2022'] as $date) {

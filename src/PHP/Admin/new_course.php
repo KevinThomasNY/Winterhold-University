@@ -177,7 +177,7 @@ $errorMsg = "";
                 allowEscapeKey: false,
                 confirmButtonText: 'Go back!',
             }).then(function() {
-                window.location = "new_Course.php";
+                window.location = "new_course.php";
             })
         </script> <?php
                 }
@@ -243,7 +243,7 @@ $errorMsg = "";
                 allowEscapeKey: false,
                 confirmButtonText: 'Go back!',
             }).then(function() {
-                window.location = "new_Course.php";
+                window.location = "new_course.php";
             })
         </script> <?php
                         }

@@ -14,7 +14,7 @@ inner join time_slot on class_section.time_slot_id = time_slot.time_slot_id
 inner join ts_day on time_slot.day_id = ts_day.time_slot_day
 inner join period on time_slot.period_id = period.period_id
 inner join semester on class_section.semester_id = semester.semester_id
-where class_section.semester_id = "SEMF2022"
+where class_section.semester_id = (select semester_id from semester where term_status = "registration")
 order by course.course_id';
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute();
@@ -115,7 +115,7 @@ $courses_statement->closeCursor();
                 </div>
             </nav>
         </header>
-        <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Update Fall 2022 Master Schedule</span>
+        <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Update <?= e(term_label(term($db, 'registration'))) ?> Master Schedule</span>
         <div class="mx-8 my-4 flex flex-col">
             <table id="example">
                 <thead>
@@ -153,34 +153,9 @@ $courses_statement->closeCursor();
                         $str = $course['semester_name'];
                         echo e(substr($str, 0, strlen($str) - 2). ' '. substr($str,strlen($str)-2));
                         ?> </td>
-                        <td><?php
-                        $result = db_run($db, 'SELECT count(crn)
-                        FROM student_history
-                        WHERE crn = ?;', [$course['crn']]);
-
-                        while ($rows = $result->fetch()){
-                            $numCrn = $rows['count(crn)'];
-                        }
-                            if( $course['semester_name'] == "Fall22"){
-                                echo e($course['available_seats']);
-                            }else if($course['semester_name'] == "Spring22"){
-                                $avaSeats =    $course['available_seats'] - $numCrn;
-                                if($avaSeats < 0 ){
-                                    echo "0";
-                                }
-                                else{
-                                    echo e($avaSeats);
-                                }
-                            }
-                            else echo "No Seats Available";
-                         ?> </td>
+                        <td><?php echo seats_left($db, $course['crn'], $course['available_seats']); ?> </td>
                         <td> <form action="update_class.php" method="post"><?= csrf_field() ?>
                                         <input type="hidden" name="crn" value="<?php echo e($course['crn']) ?>" />
-                                        <input type="hidden" name="first_name" value="<?php echo e($course['first_name']) ?>" />
-                                        <input type="hidden" name="last_name" value="<?php echo e($course['last_name']) ?>" />
-                                        <input type="hidden" name="day_id" value="<?php echo e($course['day_id']) ?>" />
-                                        <input type="hidden" name="period_start" value="<?php echo e($course['period_start']) ?>" />
-                                        <input type="hidden" name="period_end" value="<?php echo e($course['period_end']) ?>" />
                                         <input type="submit" name="whatever" value="Edit" id="hyperlink-style-button" />
                                     </form></td>
                         <td><form class="inline" method="post" action="drop_class.php"><?= csrf_field() ?><input type="hidden" name="id" value="<?php echo e($course['crn']) ?>"><button type="submit" class="font-medium text-red-600  hover:underline">Delete Class</button></form></td>

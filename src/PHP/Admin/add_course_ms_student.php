@@ -5,7 +5,7 @@ require_role('Admin');
 if(isset($_POST['department_name'])){
     $student_id = $_POST['student_id']; 
 }else{
-    $student_id = $_SESSION['sess_user_id'];
+    $student_id = $_GET['id'] ?? 0;
 }
 //Get student information
 $result = db_run($db, 'select * from user
@@ -27,7 +27,7 @@ inner join time_slot on class_section.time_slot_id = time_slot.time_slot_id
 inner join ts_day on time_slot.day_id = ts_day.time_slot_day
 inner join period on time_slot.period_id = period.period_id
 inner join semester on class_section.semester_id = semester.semester_id
-where class_section.semester_id = "SEMF2022"
+where class_section.semester_id = (select semester_id from semester where term_status = "registration")
 order by course.course_id';
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute();
@@ -175,7 +175,7 @@ $courses_statement->closeCursor();
                     inner join ts_day on time_slot.day_id = ts_day.time_slot_day
                     inner join period on time_slot.period_id = period.period_id
                     inner join semester on class_section.semester_id = semester.semester_id
-                    where class_section.semester_id = "SEMF2022"
+                    where class_section.semester_id = (select semester_id from semester where term_status = "registration")
                     order by course.course_id;';
 
                     $courses_statement = $db->prepare($query_courses);
@@ -196,7 +196,7 @@ $courses_statement->closeCursor();
                     inner join ts_day on time_slot.day_id = ts_day.time_slot_day
                     inner join period on time_slot.period_id = period.period_id
                     inner join semester on class_section.semester_id = semester.semester_id
-                    where class_section.semester_id = "SEMF2022"
+                    where class_section.semester_id = (select semester_id from semester where term_status = "registration")
                     and department.department_name = ? 
                     order by course.course_id;';
                     $courses_statement = $db->prepare($query_courses);
@@ -205,7 +205,7 @@ $courses_statement->closeCursor();
                     $courses_statement->closeCursor();
                 }
             }
-        ?> <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Master Schedule Fall 2022</span>
+        ?> <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Master Schedule <?= e(term_label(term($db, 'registration'))) ?></span>
         <div class="mx-8 my-4 flex flex-col">
             <table id="example">
                 <thead>
@@ -237,37 +237,10 @@ $courses_statement->closeCursor();
                         <td><?php echo e($course['day_id']); ?> </td>
                         <td><?php echo e($course['period_start']); ?> </td>
                         <td><?php echo e($course['period_end']); ?> </td>
-                        <td><?php
-                        $result = db_run($db, 'SELECT count(crn)
-                        FROM student_history
-                        WHERE crn = ?;', [$course['crn']]);
-
-                        while ($rows = $result->fetch()){
-                            $numCrn = $rows['count(crn)'];
-                        }
-                            if( $course['semester_name'] == "Fall22"){
-                                echo e($course['available_seats']);
-                            }else if($course['semester_name'] == "Spring22"){
-                                $avaSeats =    $course['available_seats'] - $numCrn;
-                                if($avaSeats < 0 ){
-                                    echo "0";
-                                }else{
-                                    echo e($avaSeats);
-                                }
-                            }
-                            else echo "No Seats Available";
-                         ?> </td>
+                        <td><?php echo seats_left($db, $course['crn'], $course['available_seats']); ?> </td>
                         <td>
                             <?php
-                        $result = db_run($db, 'SELECT count(crn)
-                        FROM student_history
-                        WHERE crn = ?;', [$course['crn']]);
-
-                        while ($rows = $result->fetch()){
-                            $numCrn = $rows['count(crn)'];
-                        }
-                        $avaSeats =    $course['available_seats'] - $numCrn;
-                            if($avaSeats > 0){  ?>
+                        if(seats_left($db, $course['crn'], $course['available_seats']) > 0){  ?>
                             <form class="inline" method="post" action="insert_class_student.php"><?= csrf_field() ?><input type="hidden" name="crn" value="<?php echo e($course['crn']); ?>"><input type="hidden" name="student_id" value="<?php echo e($student_id); ?>"><button type="submit" class="text-blue-600">Add Class</button></form>
                             <?php }else{
                                 echo "No more avaiable seats";
