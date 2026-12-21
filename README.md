@@ -82,10 +82,27 @@ All rules live in `src/PHP/rules.php`:
 |---|---|
 | `Admin`, `Faculty`, `Researcher`, `Student`, `Visitor` | One file per address. Checks the role and says whose data to show |
 | `pages` | Pages that several roles share |
-| `layout.php`, `menu.php` | The frame around every page and the side menus |
-| `auth.php`, `rules.php`, `calendar.php`, `db.php` | Login and security, the school rules, the semester dates, the database connection |
+| `constants.php` | Every fixed value with a name: roles, limits, grades, statuses |
+| `db.php`, `queries.php` | Short database functions, and the queries that several pages use |
+| `rules.php`, `calendar.php` | The school rules and the semester dates |
+| `auth.php` | Login, security and reading form input. Loads all the files above and below |
+| `layout.php`, `menu.php`, `icons.php` | The frame around every page, the side menus and the icons |
+| `components.php` | Tables, form fields, buttons and popups |
 
-A new page starts with `auth.php` and `require_role()`, then puts its content between `page_start('Title')` and `page_end()`.
+A new page looks like this:
+
+```php
+<?php
+require __DIR__ . '/../auth.php';
+require_role(Role::ADMIN);
+
+page_start('Minors');
+heading('Minors');
+data_table(['Minor Name' => 'minor_name', 'Department' => 'department_name'], minor_list($db));
+page_end();
+```
+
+`data_table()` takes the heading and database column of each table column. Use a function instead of a column name for links and buttons. A number or word with a meaning belongs in `constants.php`, not in a page.
 
 ## Project Description:
 This is a full stack website built for a System Design and Implementation class. The goal was to recreate a college registration system. There are 4 different logins: student, faculty, researcher, and admin. Students have the ability to register for classes. However, students cannot register for classes if they have a hold on their account, if they're taking another class at the same time, if there are no more available seats, if they do not meet the prerequisite requirements for the class, if they already took the course, if they exceed the credit limit, or if they are taking a graduate course as an undergraduate student and vice versa. Faculty have the ability to take attendance and assign grades to their students. Also, if the faculty member is an advisor, they can view the students' transcript. Researchers can view stats about Winterhold University. The stats include the total number of users, undergrad vs graduate student amount, total students in each major/minor, and total faculty members in each department. The admin has the authority. They can create courses for the course catalog, add/drop classes to the master schedule, add/drop classes to a student's schedule, add/remove holds to a student, and create new users.
