@@ -1,11 +1,7 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Faculty');
+
 //get variables from form in view_student.php
 $user_id = $_SESSION['sess_user_id'];
 
@@ -15,9 +11,9 @@ inner join time_slot on class_section.time_slot_id = time_slot.time_slot_id
 inner join ts_day on time_slot.day_id = ts_day.time_slot_day
 inner join period on time_slot.period_id = period.period_id
 inner join course on class_section.course_name = course.course_name
-where faculty_history.faculty_id = '.$user_id.' and faculty_history.semester_id = "SEMS2022";';
+where faculty_history.faculty_id = ? and faculty_history.semester_id = "SEMS2022";';
 $courses_statement = $db->prepare($query_courses);
-$courses_statement->execute();
+$courses_statement->execute([$user_id]);
 $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 //Fall 2022
@@ -27,9 +23,9 @@ inner join time_slot on class_section.time_slot_id = time_slot.time_slot_id
 inner join ts_day on time_slot.day_id = ts_day.time_slot_day
 inner join period on time_slot.period_id = period.period_id
 inner join course on class_section.course_name = course.course_name
-where faculty_history.faculty_id = '.$user_id.' and faculty_history.semester_id = "SEMF2022";';
+where faculty_history.faculty_id = ? and faculty_history.semester_id = "SEMF2022";';
 $courses_statement2 = $db->prepare($query_courses2);
-$courses_statement2->execute();
+$courses_statement2->execute([$user_id]);
 $courses2 = $courses_statement2->fetchAll();
 $courses_statement2->closeCursor();
 
@@ -119,14 +115,14 @@ $courses_statement2->closeCursor();
                                     <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400">View Students</th>
                                 </tr>
                             </thead>  <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['crn']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_id']?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_credits']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['section']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap hover:underline dark:text-white"><a href="class_info.php?crn=<?php echo $course['crn'];?>" >Info</a>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['crn']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_id']) ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_credits']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['section']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap hover:underline dark:text-white"><a href="class_info.php?crn=<?php echo urlencode($course['crn']);?>" >Info</a>
                                     </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a href="view_faculty_students.php?id=<?php echo $course['crn']; ?>&course_name=<?php echo $course['course_name']; ?>" class="btn_remove_hold">View Students <svg class="inline h-5 w-5 text-white" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a href="view_faculty_students.php?id=<?php echo urlencode($course['crn']); ?>&course_name=<?php echo urlencode($course['course_name']); ?>" class="btn_remove_hold">View Students <svg class="inline h-5 w-5 text-white" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
                                     <path stroke="none" d="M0 0h24v24H0z" />
                                     <circle cx="10" cy="10" r="7" />
                                     <line x1="7" y1="10" x2="13" y2="10" />
@@ -157,14 +153,14 @@ $courses_statement2->closeCursor();
                                     <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400">View Students</th>
                                 </tr>
                             </thead>  <tbody> <?php foreach ($courses2 as $course2) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['crn']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['course_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['course_id']?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['course_credits']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['section']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap hover:underline dark:text-white"><a href="class_info.php?crn=<?php echo $course['crn'];?>" >Info</a>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['crn']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['course_id']) ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['course_credits']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['section']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap hover:underline dark:text-white"><a href="class_info.php?crn=<?php echo urlencode($course['crn']);?>" >Info</a>
                                     </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a href="view_faculty_students.php?id=<?php echo $course2['crn']; ?>&course_name=<?php echo $course2['course_name']; ?>" class="btn_remove_hold">View Students <svg class="inline h-5 w-5 text-white" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a href="view_faculty_students.php?id=<?php echo urlencode($course2['crn']); ?>&course_name=<?php echo urlencode($course2['course_name']); ?>" class="btn_remove_hold">View Students <svg class="inline h-5 w-5 text-white" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
                                     <path stroke="none" d="M0 0h24v24H0z" />
                                     <circle cx="10" cy="10" r="7" />
                                     <line x1="7" y1="10" x2="13" y2="10" />
@@ -180,7 +176,7 @@ $courses_statement2->closeCursor();
         </div>
         <?php
         //The below query is used to in the student information section
-        $result = $db->query('select f_rank from faculty where faculty_id = '.$user_id.'');
+        $result = db_run($db, 'select f_rank from faculty where faculty_id = ?', [$user_id]);
 
         while ($rows = $result->fetch()){
         $f_rank = $rows['f_rank'];
@@ -191,7 +187,7 @@ $courses_statement2->closeCursor();
             if (x == 1) {
                 Swal.fire({
                     title: 'Warning!',
-                    text: "<?php echo "You are the Deparmtent " . $f_rank . ", therefore, you don't have any classes." ?>",
+                    text: <?php echo js("You are the Deparmtent " . $f_rank . ", therefore, you don't have any classes.") ?>,
                     icon: 'info',
                     type: "warning",
                     confirmButtonText: 'Ok',

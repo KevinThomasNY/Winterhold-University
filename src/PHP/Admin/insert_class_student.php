@@ -1,3 +1,8 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+require_post();
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -15,24 +20,14 @@
 </body>
 
 </html> <?php
-session_start();
-include ("../db.php");
-if (isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-    #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-    
-} else {
-    header('location:../login.php');
-}
-$student_id = $_GET['student_id'];
-$crn = $_GET['crn'];
+$student_id = $_POST['student_id'];
+$crn = $_POST['crn'];
 $err = "";
 //chech if student has a hold
-function checkHold(){
-    include ("../db.php");
-    $student_id = $_GET['student_id'];
+function checkHold(PDO $db, $student_id){
     $result2 = $db->prepare('select * from student_hold
-where student_id = '.$student_id.';');
-    $result2->execute();
+where student_id = ?;');
+    $result2->execute([$student_id]);
     $count = $result2->rowCount();
     if($count > 0)
     {
@@ -44,21 +39,17 @@ where student_id = '.$student_id.';');
     return $err;
     
 }
-function checkLevel(){
-    include ("../db.php");
-    $student_id = $_GET['student_id'];
-    $result = $db->query('select * from student where student_id = '.$student_id.'');
+function checkLevel(PDO $db, $student_id){
+    $result = db_run($db, 'select * from student where student_id = ?', [$student_id]);
     while ($rows = $result->fetch()){
     $student_type = $rows['student_type'];
     }
     return $student_type;
 }
-function checkCreditLimit(){
-    include ("../db.php");
-    $student_id = $_GET['student_id'];
-    $result = $db->query('select count(crn) as count
+function checkCreditLimit(PDO $db, $student_id){
+    $result = db_run($db, 'select count(crn) as count
     from student_history
-    where semester_id = "SEMF2022" and student_id = "'.$student_id.'";');
+    where semester_id = "SEMF2022" and student_id = ?;', [$student_id]);
     while ($rows = $result->fetch()){
     $current_classes = $rows['count'];
     }
@@ -71,19 +62,19 @@ function checkCreditLimit(){
 }
 try {
     //Get the course details
-    $result = $db->query('select * from class_section where crn = '.$crn.'');
+    $result = db_run($db, 'select * from class_section where crn = ?', [$crn]);
     while ($rows = $result->fetch()){
         $course_name = $rows['course_name'];
         $time_slot_id = $rows['time_slot_id'];
     } 
     //Get course_id
-    $result = $db->query('select course_id from course where course_name = "'.$course_name.'"');
+    $result = db_run($db, 'select course_id from course where course_name = ?', [$course_name]);
     while ($rows = $result->fetch()){
     $course_id = $rows['course_id'];
     }
     //Get all the courses the student has taken
     $course_taken = array();
-    $result = $db->query('select * from student_history where student_id = '.$student_id.'');
+    $result = db_run($db, 'select * from student_history where student_id = ?', [$student_id]);
     while ($rows = $result->fetch()){
         $course_taken[] = $rows['course_id'];
     }
@@ -94,7 +85,7 @@ try {
         Swal.fire({
             icon: 'error',
             title: 'Error...',
-            html: '<?php echo $err; ?>',
+            html: <?php echo js($err); ?>,
             allowOutsideClick: false,
             allowEscapeKey: false,
             confirmButtonText: 'Go back!',
@@ -106,7 +97,7 @@ try {
     else{
     //Check prereq Requirements
         $pre_req_id = array();
-        $result = $db->query("select * from  prerequite where course_id = '".$course_id."'");
+        $result = db_run($db, 'select * from  prerequite where course_id = ?', [$course_id]);
         while ($rows = $result->fetch()){
             $pre_req_id[] = $rows['prereq_id'];
         }
@@ -115,16 +106,16 @@ try {
                 //Time Conflict
                 //Get all the crns for fall 2022
                 $crns = array();
-                $result = $db->query('select * from student_history where student_id = '.$student_id.' and semester_id = "SEMF2022"');
+                $result = db_run($db, 'select * from student_history where student_id = ? and semester_id = "SEMF2022"', [$student_id]);
                 while ($rows = $result->fetch()){
                     $crns[] = $rows['crn'];
                 }
                 if(!empty($crns)){
                 //Getting students time_slots for Fall 22
                 $ts2 = array();
-                $result2 = $db->prepare('select * from class_section
-                where crn IN (' . implode(',', $crns) . ');');
-                $result2->execute();
+                $result2 = db_run($db, 'select time_slot_id from class_section
+                inner join student_history on student_history.crn = class_section.crn
+                where student_history.semester_id = "SEMF2022" and student_history.student_id = ?;', [$student_id]);
                 while ($rows = $result2->fetch()){
                     //time_slot_id stored in ts2 array
                     $ts2[] = $rows['time_slot_id'];
@@ -138,7 +129,7 @@ try {
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error...',
-                                        html: '<?php echo $err; ?>',
+                                        html: <?php echo js($err); ?>,
                                         allowOutsideClick: false,
                                         allowEscapeKey: false,
                                         confirmButtonText: 'Go back!',
@@ -152,14 +143,14 @@ try {
                     //check hold
                     //check if undergrad/graduate course
                     //echo "no time conflict";
-                    if(checkHold() != ""){
+                    if(checkHold($db, $student_id) != ""){
                         $err .= "Student Has a Hold, Cannot Register For A Class. <br>";
                                     //Alert Error Message
                                     ?> <script type="text/javascript">
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error...',
-                                        html: '<?php echo $err; ?>',
+                                        html: <?php echo js($err); ?>,
                                         allowOutsideClick: false,
                                         allowEscapeKey: false,
                                         confirmButtonText: 'Go back!',
@@ -169,20 +160,20 @@ try {
                                 </script> <?php
                     }else{
                         //Student has no hold; check for undergrad/grad level course
-                        if(checkLevel() == "Undergraduate"){
+                        if(checkLevel($db, $student_id) == "Undergraduate"){
                             $courseDigits = substr($course_id, -4);
                             $courseDigits = (int)$courseDigits;
                             if($courseDigits <= 5999){
                                 //Can take class
                                 //Check credit limit
-                                if(checkCreditLimit() != ""){
+                                if(checkCreditLimit($db, $student_id) != ""){
                                     $err .= "This student's schedule is currently full. Cannot add another class. <br>";
                                     //Alert Error Message
                                     ?> <script type="text/javascript">
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error...',
-                                        html: '<?php echo $err; ?>',
+                                        html: <?php echo js($err); ?>,
                                         allowOutsideClick: false,
                                         allowEscapeKey: false,
                                         confirmButtonText: 'Go back!',
@@ -194,19 +185,19 @@ try {
                                     //Did not meet credit limit yet
                                     //Insert into student History
                                     #Execute query
-                                    $query = "insert into student_history (student_id,crn,semester_id,course_id) values ($student_id,$crn,'SEMF2022','$course_id')";
+                                    $query = "insert into student_history (student_id,crn,semester_id,course_id) values (?, ?,'SEMF2022', ?)";
                                     $stmt = $db->prepare($query);
-                                    $stmt->execute();
+                                    $stmt->execute([$student_id, $crn, $course_id]);
                                     //Subtract Seat from class_section.
-                                    $result = $db->query("select available_seats from class_section where crn = '$crn'");
+                                    $result = db_run($db, 'select available_seats from class_section where crn = ?', [$crn]);
                                     while ($rows = $result->fetch()){
                                         $seats = $rows['available_seats'];
                                     }
                                     $seats = $seats - 1;
                                     #Execute query
-                                    $query = "update class_section set available_seats = '$seats' where crn = '$crn'";
+                                    $query = 'update class_section set available_seats = ? where crn = ?';
                                     $stmt = $db->prepare($query);
-                                    $stmt->execute();
+                                    $stmt->execute([$seats, $crn]);
                                     #Display sucess message
                                     ?> <script type="text/javascript">
                                     let timerInterval
@@ -246,7 +237,7 @@ try {
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error...',
-                                        html: '<?php echo $err; ?>',
+                                        html: <?php echo js($err); ?>,
                                         allowOutsideClick: false,
                                         allowEscapeKey: false,
                                         confirmButtonText: 'Go back!',
@@ -263,14 +254,14 @@ try {
                             if($courseDigits >= 6000){
                                 //Can take class
                                 //Check credit limit
-                                if(checkCreditLimit() != ""){
+                                if(checkCreditLimit($db, $student_id) != ""){
                                     $err .= "This student's schedule is currently full. Cannot add another class. <br>";
                                     //Alert Error Message
                                     ?> <script type="text/javascript">
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error...',
-                                        html: '<?php echo $err; ?>',
+                                        html: <?php echo js($err); ?>,
                                         allowOutsideClick: false,
                                         allowEscapeKey: false,
                                         confirmButtonText: 'Go back!',
@@ -283,19 +274,19 @@ try {
                                     //Insert into student History
                                     //Subtract Seat from class_section
                                     #Execute query
-                                    $query = "insert into student_history (student_id,crn,semester_id,course_id) values ($student_id,$crn,'SEMF2022','$course_id')";
+                                    $query = "insert into student_history (student_id,crn,semester_id,course_id) values (?, ?,'SEMF2022', ?)";
                                     $stmt = $db->prepare($query);
-                                    $stmt->execute();
+                                    $stmt->execute([$student_id, $crn, $course_id]);
                                     //Subtract Seat from class_section.
-                                    $result = $db->query("select available_seats from class_section where crn = '$crn'");
+                                    $result = db_run($db, 'select available_seats from class_section where crn = ?', [$crn]);
                                     while ($rows = $result->fetch()){
                                         $seats = $rows['available_seats'];
                                     }
                                     $seats = $seats - 1;
                                     #Execute query
-                                    $query = "update class_section set available_seats = '$seats' where crn = '$crn'";
+                                    $query = 'update class_section set available_seats = ? where crn = ?';
                                     $stmt = $db->prepare($query);
-                                    $stmt->execute();
+                                    $stmt->execute([$seats, $crn]);
                                     #Display sucess message
                                     ?> <script type="text/javascript">
                                     let timerInterval
@@ -336,7 +327,7 @@ try {
                                 Swal.fire({
                                     icon: 'error',
                                     title: 'Error...',
-                                    html: '<?php echo $err; ?>',
+                                    html: <?php echo js($err); ?>,
                                     allowOutsideClick: false,
                                     allowEscapeKey: false,
                                     confirmButtonText: 'Go back!',
@@ -355,14 +346,14 @@ try {
                     //check hold
                     //check if undergrad/graduate course
                     //Check Limit
-                    if(checkHold() != ""){
+                    if(checkHold($db, $student_id) != ""){
                         $err .= "Student Has a Hold, Cannot Register For A Class. <br>";
                         //Alert Error Message
                         ?> <script type="text/javascript">
                         Swal.fire({
                             icon: 'error',
                             title: 'Error...',
-                            html: '<?php echo $err; ?>',
+                            html: <?php echo js($err); ?>,
                             allowOutsideClick: false,
                             allowEscapeKey: false,
                             confirmButtonText: 'Go back!',
@@ -372,20 +363,20 @@ try {
                     </script> <?php
                     }else{
                         //Student has no hold; check for undergrad/grad level course
-                        if(checkLevel() == "Undergraduate"){
+                        if(checkLevel($db, $student_id) == "Undergraduate"){
                             $courseDigits = substr($course_id, -4);
                             $courseDigits = (int)$courseDigits;
                             if($courseDigits <= 5999){
                                 //Can take class
                                 //Check credit limit
-                                if(checkCreditLimit() != ""){
+                                if(checkCreditLimit($db, $student_id) != ""){
                                     $err .= "This student's schedule is currently full. Cannot add another class. <br>";
                                     //Alert Error Message
                                     ?> <script type="text/javascript">
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error...',
-                                        html: '<?php echo $err; ?>',
+                                        html: <?php echo js($err); ?>,
                                         allowOutsideClick: false,
                                         allowEscapeKey: false,
                                         confirmButtonText: 'Go back!',
@@ -398,19 +389,19 @@ try {
                                     //Insert into student History
                                     //Subtract Seat from class_section
                                     #Execute query
-                                    $query = "insert into student_history (student_id,crn,semester_id,course_id) values ($student_id,$crn,'SEMF2022','$course_id')";
+                                    $query = "insert into student_history (student_id,crn,semester_id,course_id) values (?, ?,'SEMF2022', ?)";
                                     $stmt = $db->prepare($query);
-                                    $stmt->execute();
+                                    $stmt->execute([$student_id, $crn, $course_id]);
                                     //Subtract Seat from class_section.
-                                    $result = $db->query("select available_seats from class_section where crn = '$crn'");
+                                    $result = db_run($db, 'select available_seats from class_section where crn = ?', [$crn]);
                                     while ($rows = $result->fetch()){
                                         $seats = $rows['available_seats'];
                                     }
                                     $seats = $seats - 1;
                                     #Execute query
-                                    $query = "update class_section set available_seats = '$seats' where crn = '$crn'";
+                                    $query = 'update class_section set available_seats = ? where crn = ?';
                                     $stmt = $db->prepare($query);
-                                    $stmt->execute();
+                                    $stmt->execute([$seats, $crn]);
                                     #Display sucess message
                                     ?> <script type="text/javascript">
                                     let timerInterval
@@ -450,7 +441,7 @@ try {
                                 Swal.fire({
                                     icon: 'error',
                                     title: 'Error...',
-                                    html: '<?php echo $err; ?>',
+                                    html: <?php echo js($err); ?>,
                                     allowOutsideClick: false,
                                     allowEscapeKey: false,
                                     confirmButtonText: 'Go back!',
@@ -466,14 +457,14 @@ try {
                             if($courseDigits >= 6000){
                                 //Can take class
                                 //Check credit limit
-                                if(checkCreditLimit() != ""){
+                                if(checkCreditLimit($db, $student_id) != ""){
                                     $err .= "This student's schedule is currently full. Cannot add another class. <br>";
                                     //Alert Error Message
                                     ?> <script type="text/javascript">
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error...',
-                                        html: '<?php echo $err; ?>',
+                                        html: <?php echo js($err); ?>,
                                         allowOutsideClick: false,
                                         allowEscapeKey: false,
                                         confirmButtonText: 'Go back!',
@@ -486,19 +477,19 @@ try {
                                     //Insert into student History
                                     //Subtract Seat from class_section
                                     #Execute query
-                                    $query = "insert into student_history (student_id,crn,semester_id,course_id) values ($student_id,$crn,'SEMF2022','$course_id')";
+                                    $query = "insert into student_history (student_id,crn,semester_id,course_id) values (?, ?,'SEMF2022', ?)";
                                     $stmt = $db->prepare($query);
-                                    $stmt->execute();
+                                    $stmt->execute([$student_id, $crn, $course_id]);
                                     //Subtract Seat from class_section.
-                                    $result = $db->query("select available_seats from class_section where crn = '$crn'");
+                                    $result = db_run($db, 'select available_seats from class_section where crn = ?', [$crn]);
                                     while ($rows = $result->fetch()){
                                         $seats = $rows['available_seats'];
                                     }
                                     $seats = $seats - 1;
                                     #Execute query
-                                    $query = "update class_section set available_seats = '$seats' where crn = '$crn'";
+                                    $query = 'update class_section set available_seats = ? where crn = ?';
                                     $stmt = $db->prepare($query);
-                                    $stmt->execute();
+                                    $stmt->execute([$seats, $crn]);
                                     #Display sucess message
                                     ?> <script type="text/javascript">
                                     let timerInterval
@@ -538,7 +529,7 @@ try {
                                     Swal.fire({
                                         icon: 'error',
                                         title: 'Error...',
-                                        html: '<?php echo $err; ?>',
+                                        html: <?php echo js($err); ?>,
                                         allowOutsideClick: false,
                                         allowEscapeKey: false,
                                         confirmButtonText: 'Go back!',
@@ -559,7 +550,7 @@ try {
             Swal.fire({
                 icon: 'error',
                 title: 'Error...',
-                html: '<?php echo $err; ?>',
+                html: <?php echo js($err); ?>,
                 allowOutsideClick: false,
                 allowEscapeKey: false,
                 confirmButtonText: 'Go back!',

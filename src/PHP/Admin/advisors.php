@@ -1,12 +1,10 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+?>
 <!-- View all the advisors and number of students their advising. The details button takes admin to a new page where the students information is listed -->
 <?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+
 
 
 // $query_courses = 'select Distinct advisor.faculty_id, user.first_name, user.last_name, department.department_name, count(*) as number_of_students from advisor inner join department_faculty on
@@ -75,7 +73,7 @@ $courses_statement->closeCursor();
                 </div>
             </nav>
         </header>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
+        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
             <!-- add a select box containing options -->
             <!-- for SELECT query -->
             <h2 class="text-white">Select Department:</h2>
@@ -102,7 +100,7 @@ $courses_statement->closeCursor();
             <input class="block cursor-pointer rounded-lg mt-5 text-lg text-white bg-[#f8646c] px-9 py-2.5" type="submit" value="Submit"></p>
         </form>
         <script type="text/javascript">
-            document.getElementById('select').value = "<?php echo $_POST['department_name'];?>";
+            document.getElementById('select').value = <?php echo js($_POST['department_name']);?>;
         </script> <?php
                 if(isset($_POST['department_name']) ){
                     $dep_name = $_POST['department_name'];
@@ -125,11 +123,11 @@ $courses_statement->closeCursor();
                         department_faculty.faculty_id = advisor.faculty_id
                         inner join department on department.department_id = department_faculty.department_id
                         inner join user on user.user_id = advisor.faculty_id
-                        where department.department_name = '.$dep_name.'
+                        where department.department_name = ? 
                         group by advisor.faculty_id,  user.first_name, user.last_name, department.department_name
                         order by department_name;';
                         $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute();
+                        $courses_statement->execute([trim($dep_name, "'")]);
                         $courses = $courses_statement->fetchAll();
                         $courses_statement->closeCursor();
                     }
@@ -152,18 +150,18 @@ $courses_statement->closeCursor();
                                 </tr>
                             </thead>
                             <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['faculty_id']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['first_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['last_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['department_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['number_of_students']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['faculty_id']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['first_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['last_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['department_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['number_of_students']); ?> </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap">
-                                        <form action="advisor_students.php" method="post">
-                                            <input type="hidden" name="user_id" value="<?php echo $course['faculty_id'] ?>" />
-                                            <input type="hidden" name="first_name" value="<?php echo $course['first_name'] ?>" />
-                                            <input type="hidden" name="last_name" value="<?php echo $course['last_name'] ?>" />
-                                            <input type="hidden" name="department_name" value="<?php echo $course['department_name'] ?>" />
-                                            <input type="hidden" name="number_of_students" value="<?php echo $course['number_of_students'] ?>" />
+                                        <form action="advisor_students.php" method="post"><?= csrf_field() ?>
+                                            <input type="hidden" name="user_id" value="<?php echo e($course['faculty_id']) ?>" />
+                                            <input type="hidden" name="first_name" value="<?php echo e($course['first_name']) ?>" />
+                                            <input type="hidden" name="last_name" value="<?php echo e($course['last_name']) ?>" />
+                                            <input type="hidden" name="department_name" value="<?php echo e($course['department_name']) ?>" />
+                                            <input type="hidden" name="number_of_students" value="<?php echo e($course['number_of_students']) ?>" />
                                             <input type="submit" name="whatever" value="View Students" id="hyperlink-style-button" />
                                         </form>
                                     </td>

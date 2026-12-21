@@ -1,15 +1,10 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Researcher');
+?>
 <!-- Admin Home Page
     This page displays the Admins Name & email 
 -->
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-  ?> <?php
-} else { 
-  header('location:login.php');
-}
-?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -17,7 +12,7 @@ if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Welcome <?php echo $_SESSION['sess_first_name'] ?></title>
+    <title>Welcome <?php echo e($_SESSION['sess_first_name']) ?></title>
     <link
       rel="shortcut icon"
       type="image/png"

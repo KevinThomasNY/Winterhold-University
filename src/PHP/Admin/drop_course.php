@@ -1,3 +1,8 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+require_post();
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -19,19 +24,12 @@
 </body>
 
 </html> <?php
-session_start();
-include ("../db.php");
-if (isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-    
-} else {
-    header('location:../login.php');
-}
-$course_id = $_GET['id'];
+$course_id = $_POST['id'];
 
 try {
-    $query = "delete FROM course where course_id ='". $course_id."';";
+    $query = 'delete FROM course where course_id = ?;';
     $stmt = $db->prepare($query);
-    $stmt->execute();
+    $stmt->execute([$course_id]);
 ?> <script type="text/javascript">
     let timerInterval
     Swal.fire({

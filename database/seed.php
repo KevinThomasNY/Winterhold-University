@@ -166,15 +166,17 @@ foreach (FIRST_NAMES as $first) {
 shuffle($names);
 
 $users = [];
+// Hashed once: every demo account shares the password, and hashing is slow on purpose.
+$passwordHash = password_hash($password, PASSWORD_DEFAULT);
 $logins = [];
 $addUser = function (int $id, string $type, int $bornFrom, int $bornTo, ?string $demoEmail = null)
-    use (&$names, &$users, &$logins, $password): array {
+    use (&$names, &$users, &$logins, $passwordHash): array {
     [$first, $last] = array_pop($names);
     [$city, $state, $zip] = pick(CITIES);
     $email = ($demoEmail ?? strtolower("$first.$last")) . '@' . EMAIL_DOMAIN;
     $address = mt_rand(10, 999) . ' ' . pick(STREETS);
     $users[] = [$id, $first, $last, randomDate($bornFrom, $bornTo), $address, $city, $state, $zip, $type];
-    $logins[] = [$id, $email, $password, $type];
+    $logins[] = [$id, $email, $passwordHash, $type];
     return ['id' => $id, 'name' => "$first $last", 'email' => $email];
 };
 

@@ -1,12 +1,10 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+?>
 <!-- View the courses student has completed and GPA -->
 <?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+
 //get variables from form in view_student.php
 $first = $_POST['first_name'];
 $student_id = $_POST['student_id'];
@@ -17,20 +15,20 @@ inner join student_major on student_history.student_id = student_major.student_i
 inner join major on major.major_id = student_major.major_id
 inner join semester on semester.semester_id = student_history.semester_id
 inner join course on course.course_id = student_history.course_id
-where student_history.semester_id != "SEMS2022" and student_history.student_id = '.$student_id.';';
+where student_history.semester_id != "SEMS2022" and student_history.student_id = ?;';
 
 $courses_statement = $db->prepare($query_courses);
-$courses_statement->execute();
+$courses_statement->execute([$student_id]);
 $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 
 //The below query is used to in the student information section
-$result = $db->query('select user.last_name, major.major_name, department.department_name from user
+$result = db_run($db, 'select user.last_name, major.major_name, department.department_name from user
 inner join student on student.student_id = user.user_id
 inner join student_major on  student_major.student_id = student.student_id
 inner join major on major.major_id = student_major.major_id
 inner join department on major.department_id = department.department_id
-where user.user_id = '.$student_id.';');
+where user.user_id = ?;', [$student_id]);
 
 while ($rows = $result->fetch()){
 $last_name = $rows['last_name'];
@@ -39,10 +37,10 @@ $department_name = $rows['department_name'];
 }
 //Get Minor Information
 $minor_id = null;
-$result = $db->query('SELECT minor.minor_id, minor.minor_name
+$result = db_run($db, 'SELECT minor.minor_id, minor.minor_name
 FROM student_minor inner join minor on student_minor.minor_id = minor.minor_id
 WHERE EXISTS
-(SELECT minor.minor_id, minor.minor_name FROM student_minor inner join minor on student_minor.minor_id = minor.minor_id WHERE student_id = '.$student_id.');');
+(SELECT minor.minor_id, minor.minor_name FROM student_minor inner join minor on student_minor.minor_id = minor.minor_id WHERE student_id = ?);', [$student_id]);
 
 while ($rows = $result->fetch()){
     $minor_id = $rows['minor_id'];
@@ -51,8 +49,8 @@ while ($rows = $result->fetch()){
 
 //Gpa Calculations
 $gradesArray = array();
-$result2 = $db->query('select grade from student_history
-where student_history.semester_id != "SEMS2022" and student_id = '.$student_id.';');
+$result2 = db_run($db, 'select grade from student_history
+where student_history.semester_id != "SEMS2022" and student_id = ?;', [$student_id]);
 
 while ($rows2 = $result2->fetch()){
 $gradesArray[] = $rows2['grade'];
@@ -164,16 +162,16 @@ $gradesArray[] = $rows2['grade'];
         <div class="m-8 relative overflow-x-auto shadow-md sm:rounded-lg">
             <div class="py-.5 bg-white hover:bg-gray-100">
                 <h1 class="px-5 py-3 text-xl text-black">Student Information</h1>
-                <p class="px-5 py-1 text-base text-gray-600">Student Name:  <?php echo $first . " " . $last_name; ?> </p>
-                <p class="px-5 py-1 text-base text-gray-600">Student ID: <?php echo $student_id; ?></p>
-                <p class="px-5 py-1 text-base text-gray-600">Major: <?php echo $major_name; ?></p>
-                <p class="px-5 py-1 text-base text-gray-600">Deparmtent: <?php echo $department_name; ?></p>
+                <p class="px-5 py-1 text-base text-gray-600">Student Name:  <?php echo e($first . " " . $last_name); ?> </p>
+                <p class="px-5 py-1 text-base text-gray-600">Student ID: <?php echo e($student_id); ?></p>
+                <p class="px-5 py-1 text-base text-gray-600">Major: <?php echo e($major_name); ?></p>
+                <p class="px-5 py-1 text-base text-gray-600">Deparmtent: <?php echo e($department_name); ?></p>
                 <p class="px-5 py-1 text-base text-green-600">GPA: <?php echo number_format((float)$gpa, 2, '.', ''); ?></p>
-                <p class="px-5 py-1 text-base text-gray-600"><?php if($minor_id == null){echo "No Minor";}else{echo "Minor: ".$minor_name;} ?></p>
+                <p class="px-5 py-1 text-base text-gray-600"><?php if($minor_id == null){echo "No Minor";}else{echo e("Minor: ".$minor_name);} ?></p>
             </div>
         </div>
         
-        <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800"><?php echo $first."'s Transcript"; ?></span>
+        <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800"><?php echo e($first."'s Transcript"); ?></span>
         <div class="mx-8 flex flex-col">
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
                 <div class="inline-block py-2 min-w-full sm:px-6 lg:px-8">
@@ -189,14 +187,14 @@ $gradesArray[] = $rows2['grade'];
                                     <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> Semester</th>
                                 </tr>
                             </thead> <?php $pre ?> <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['crn']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_id']?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['grade']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_credits']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['crn']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_id']) ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['grade']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_credits']); ?> </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php
                                     $str = $course['semester_name'];
-                                    echo substr($str, 0, strlen($str) - 2). ' '. substr($str,strlen($str)-2);
+                                    echo e(substr($str, 0, strlen($str) - 2). ' '. substr($str,strlen($str)-2));
                                     ?> </td>
                                 </tr><?php endforeach; ?> </tbody>
                         </table>

@@ -1,32 +1,33 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+?>
 <!-- Display the prerequite courses for a class. If there is no prerequite course an alert pops up stating theres no prerequite and the option to go back to course catolog-->
 <?php 
-session_start();
-include("../db.php");
-
 $course_id = $_GET['id'];
 
 $query_courses = 'select * from prerequite
 inner join course on course.course_id = prerequite.prereq_id
 inner join department on department.department_id = course.department_id
-where prerequite.course_id ="'.$course_id.'";';
+where prerequite.course_id = ?;';
 
 $courses_statement = $db->prepare($query_courses);
-$courses_statement->execute();
+$courses_statement->execute([$course_id]);
 $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 
 $query_prereq = 'select course.course_id, course.course_credits, course.course_name, department.department_name
 from course
 inner join department on course.department_id = department.department_id
-where SUBSTR(course_id,-4) < RIGHT("'.$course_id.'",4)  and not course_id in
+where SUBSTR(course_id,-4) < RIGHT(?,4)  and not course_id in
 (select course.course_id from prerequite
 inner join course on course.course_id = prerequite.prereq_id
 inner join department on department.department_id = course.department_id
-where prerequite.course_id ="'.$course_id.'")
+where prerequite.course_id = ?)
 order by department.department_name;';
 
 $prereq_statement = $db->prepare($query_prereq);
-$prereq_statement->execute();
+$prereq_statement->execute([$course_id, $course_id]);
 $prereqs = $prereq_statement->fetchAll();
 $prereq_statement->closeCursor();
 
@@ -85,7 +86,7 @@ $prereq_statement->closeCursor();
             </nav>
         </header>
         <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800"> <?php 
-            echo 'Prerequisites for '.$course_id.':';
+            echo e('Prerequisites for '.$course_id.':');
             ?> </span>
         <div class="mx-8 flex flex-col">
             <div class="my-8 overflow-x-auto sm:-mx-6 lg:-mx-8">
@@ -102,12 +103,12 @@ $prereq_statement->closeCursor();
                                     <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> Delete Prerequisites </th>
                                 </tr>
                             </thead> <?php $pre ?> <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php $pre = $course['prereq_id']; echo $course['prereq_id']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_credits']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['department_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['minimum_grade']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-red-600  hover:underline" href="drop_prereq.php?prereq_id=<?php echo $course['course_id'] ?>&course_id=<?php echo $course_id ?>"> Delete Prerequisite</a> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php $pre = $course['prereq_id']; echo e($course['prereq_id']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_credits']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['department_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['minimum_grade']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><form class="inline" method="post" action="drop_prereq.php"><?= csrf_field() ?><input type="hidden" name="prereq_id" value="<?php echo e($course['course_id']) ?>"><input type="hidden" name="course_id" value="<?php echo e($course_id) ?>"><button type="submit" class="font-medium text-red-600  hover:underline">Delete Prerequisite</button></form> </td>
                                 </tr><?php endforeach; ?> </tbody>
                         </table>
                     </div>
@@ -131,11 +132,11 @@ $prereq_statement->closeCursor();
                                 </tr>
                             </thead>
                             <tbody> <?php foreach ($prereqs as $prereq) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $prereq['course_id']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $prereq['course_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $prereq['course_credits']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $prereq['department_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-green-600  hover:underline" href="add_prereq.php?id=<?php echo $prereq['course_id'] ?>&course_id=<?php echo $course_id ?>"> Add</a> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($prereq['course_id']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($prereq['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($prereq['course_credits']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($prereq['department_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><form class="inline" method="post" action="add_prereq.php"><?= csrf_field() ?><input type="hidden" name="id" value="<?php echo e($prereq['course_id']) ?>"><input type="hidden" name="course_id" value="<?php echo e($course_id) ?>"><button type="submit" class="font-medium text-green-600  hover:underline">Add</button></form> </td>
 
                                 </tr><?php endforeach;?> </tbody>
 

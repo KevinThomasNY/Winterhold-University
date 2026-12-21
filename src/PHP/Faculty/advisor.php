@@ -1,12 +1,10 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Faculty');
+?>
 <!-- If Faculty member is an advisor, faculty then can view the students in the advising list and their degree audit. Otherwise popup displays stating you are not an advisor. -->
 <?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+
 //get variables from form in view_student.php
 $faculty_id = $_SESSION['sess_user_id'];
 
@@ -14,9 +12,9 @@ $query_user = 'select advisor.student_id, user.first_name, user.last_name, major
 inner join user on user.user_id = advisor.student_id
 inner join student_major on student_major.student_id = advisor.student_id
 inner join major on major.major_id = student_major.major_id
-where advisor.faculty_id = '. $faculty_id .';';
+where advisor.faculty_id = ?;';
 $user_statement = $db->prepare($query_user);
-$user_statement->execute();
+$user_statement->execute([$faculty_id]);
 $users = $user_statement->fetchAll();
 $user_statement->closeCursor();
 
@@ -93,11 +91,11 @@ $user_statement->closeCursor();
                                 </tr>
                             </thead>
                             <tbody> <?php foreach ($users as $user) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $user['student_id']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $user['first_name'] . " " . $user['last_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $user['major_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $user['date_of_assignment']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-green-600  hover:underline" href="view_degree_audit.php?id=<?php echo $user['student_id'] ?>&first_name=<?php echo $user['first_name'] ?>">Degree Audit</a> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($user['student_id']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($user['first_name'] . " " . $user['last_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($user['major_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($user['date_of_assignment']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-green-600  hover:underline" href="view_degree_audit.php?id=<?php echo urlencode($user['student_id']) ?>&first_name=<?php echo urlencode($user['first_name']) ?>">Degree Audit</a> </td>
 
                                 </tr><?php endforeach; ?> </tbody>
                         </table>

@@ -1,12 +1,10 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+?>
 <!-- This page displays all 1500 students, you can view each student's id, name, student type, and major.
 Also you can access their personal info like address, and view their transcripts/degree audit--> <?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+
 
 
 $query_courses = 'select student.student_id, user.first_name, user.last_name, student.student_type, major.major_name from user
@@ -112,7 +110,7 @@ $courses_statement->closeCursor();
         </header>
 
         <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark: text-blue-800">All Students</span>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
+        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
             <div class="mt-4">
                 <p class="text-white">Select Student Type:</p>
                 <div class="mt-2">
@@ -152,9 +150,9 @@ $courses_statement->closeCursor();
                     inner join student on student.student_id = user.user_id
                     inner join student_major on student.student_id = student_major.student_id
                     inner join major on major.major_id = student_major.major_id
-                    where user.user_type = "Student" and student.student_type = '.$student_type.';';
+                    where user.user_type = "Student" and student.student_type = ?;';
                     $courses_statement = $db->prepare($query_courses);
-                    $courses_statement->execute();
+                    $courses_statement->execute([trim($student_type, "'")]);
                     $courses = $courses_statement->fetchAll();
                     $courses_statement->closeCursor();
                 }
@@ -163,9 +161,9 @@ $courses_statement->closeCursor();
                     inner join student on student.student_id = user.user_id
                     inner join student_major on student.student_id = student_major.student_id
                     inner join major on major.major_id = student_major.major_id
-                    where user.user_type = "Student" and student.student_type = '.$student_type.';';
+                    where user.user_type = "Student" and student.student_type = ?;';
                     $courses_statement = $db->prepare($query_courses);
-                    $courses_statement->execute();
+                    $courses_statement->execute([trim($student_type, "'")]);
                     $courses = $courses_statement->fetchAll();
                     $courses_statement->closeCursor();
                 }
@@ -188,49 +186,49 @@ $courses_statement->closeCursor();
                     </tr>
                 </thead>
                 <tbody> <?php foreach ($courses as $course) : ?> <tr class="hover:bg-gray-50">
-                        <td><?php echo $course['student_id']; ?> </td>
-                        <td><?php echo $course['first_name']." ".$course['last_name']; ?> </td>
-                        <td><?php echo $course['student_type']; ?> </td>
-                        <td><?php echo $course['major_name']; ?> </td>
+                        <td><?php echo e($course['student_id']); ?> </td>
+                        <td><?php echo e($course['first_name']." ".$course['last_name']); ?> </td>
+                        <td><?php echo e($course['student_type']); ?> </td>
+                        <td><?php echo e($course['major_name']); ?> </td>
                         <td class="py-4 px-6 text-sm font-medium whitespace-nowrap ">
-                            <form action="add_course_student.php" method="post">
-                                <input type="hidden" name="first_name" value="<?php echo $course['first_name'] ?>" />
-                                <input type="hidden" name="user_id" value="<?php echo $course['student_id'] ?>" />
-                                <input type="hidden" name="user_type" value="<?php echo $course['student_type'] ?>" />
+                            <form action="add_course_student.php" method="post"><?= csrf_field() ?>
+                                <input type="hidden" name="first_name" value="<?php echo e($course['first_name']) ?>" />
+                                <input type="hidden" name="user_id" value="<?php echo e($course['student_id']) ?>" />
+                                <input type="hidden" name="user_type" value="<?php echo e($course['student_type']) ?>" />
                                 <input  type="submit" name="whatever" value="Schedule" id="schedule-button" />
                             </form>
                         </td>
                         <!-- Passing the data below using a hidden form, therefore, the values are not shown in the URL -->
                         <td class="py-4 px-6 text-sm font-medium whitespace-nowrap ">
-                            <form action="view_info.php" method="post">
-                                <input type="hidden" name="first_name" value="<?php echo $course['first_name'] ?>" />
-                                <input type="hidden" name="user_id" value="<?php echo $course['student_id'] ?>" />
-                                <input type="hidden" name="user_type" value="<?php echo $course['student_type'] ?>" />
+                            <form action="view_info.php" method="post"><?= csrf_field() ?>
+                                <input type="hidden" name="first_name" value="<?php echo e($course['first_name']) ?>" />
+                                <input type="hidden" name="user_id" value="<?php echo e($course['student_id']) ?>" />
+                                <input type="hidden" name="user_type" value="<?php echo e($course['student_type']) ?>" />
                                 <input  type="submit" name="whatever" value="View Info" id="hyperlink-style-button" />
                             </form>
                         </td>
                         <td class="py-4 px-6 text-sm font-medium whitespace-nowrap">
-                            <form action="view_transcript.php" method="post">
-                                <input type="hidden" name="first_name" value="<?php echo $course['first_name'] ?>" />
-                                <input type="hidden" name="student_id" value="<?php echo $course['student_id'] ?>" />
-                                <input type="hidden" name="student_type" value="<?php echo $course['student_type'] ?>" />
+                            <form action="view_transcript.php" method="post"><?= csrf_field() ?>
+                                <input type="hidden" name="first_name" value="<?php echo e($course['first_name']) ?>" />
+                                <input type="hidden" name="student_id" value="<?php echo e($course['student_id']) ?>" />
+                                <input type="hidden" name="student_type" value="<?php echo e($course['student_type']) ?>" />
                                 <input  type="submit" name="whatever" value="View Transcript" id="transcript-btn" />
                             </form>
                         </td>
 
                         <td class="py-4 px-6 text-sm font-medium whitespace-nowrap">
                             <?php if ($course['student_type'] == 'Undergraduate') : ?>
-                                <a href="changemajorsminors.php?student_id=<?php echo $course['student_id'] ?>">Change</a>
+                                <a href="changemajorsminors.php?student_id=<?php echo urlencode($course['student_id']) ?>">Change</a>
                             <?php else: ?>
-                                <a href="changemajors.php?student_id=<?php echo $course['student_id'] ?>">Change</a>
+                                <a href="changemajors.php?student_id=<?php echo urlencode($course['student_id']) ?>">Change</a>
                             <?php endif;?>
                         </td>
                         
                         <td class="py-4 px-6 text-sm font-medium whitespace-nowrap">
-                            <form action="view_degree_audit.php" method="post">
-                                <input type="hidden" name="first_name" value="<?php echo $course['first_name'] ?>" />
-                                <input type="hidden" name="student_id" value="<?php echo $course['student_id'] ?>" />
-                                <input type="hidden" name="student_type" value="<?php echo $course['student_type'] ?>" />
+                            <form action="view_degree_audit.php" method="post"><?= csrf_field() ?>
+                                <input type="hidden" name="first_name" value="<?php echo e($course['first_name']) ?>" />
+                                <input type="hidden" name="student_id" value="<?php echo e($course['student_id']) ?>" />
+                                <input type="hidden" name="student_type" value="<?php echo e($course['student_type']) ?>" />
                                 <input  type="submit" name="whatever" value="View Degree Audit" id="degree-btn" />
                             </form>
                         </td>

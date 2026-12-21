@@ -1,11 +1,6 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 
 $student_id = $_GET['student_id'];
 
@@ -16,10 +11,10 @@ $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 
  $majorErr =  "";
- $ba = "'%B.A.'";
- $bs = "'%B.S.'";
- $ms = "'%M.S.'";
- $phd = "'%Ph.D.'";
+ $ba = '%B.A.';
+ $bs = '%B.S.';
+ $ms = '%M.S.';
+ $phd = '%Ph.D.';
 
 
 ?>
@@ -51,9 +46,9 @@ $courses_statement->closeCursor();
 
         $date = date("m/d/Y");
 
-        $query = "update `student_major` set major_id = $major_id where student_id = '" . $student_id ."'";
+        $query = 'update `student_major` set major_id = ? where student_id = ?';
         $stmt = $db->prepare($query);
-        $stmt->execute();
+        $stmt->execute([$major_id, $student_id]);
 
         header('location:./view_students.php');
     }
@@ -100,8 +95,8 @@ $courses_statement->closeCursor();
             </nav>
         </header>
         <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark: text-blue-800">Change Major For Graduate Student</span>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
-            <input type="hidden" name="student_id" value="<?= $student_id; ?>" />
+        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
+            <input type="hidden" name="student_id" value="<?= e($student_id); ?>" />
 
             <!-- add a select box containing options -->
             <!-- for SELECT query -->
@@ -122,7 +117,7 @@ $courses_statement->closeCursor();
                             <select id="select_01" name="major_id" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
                                 <option value="0"> - Select Major - </option>
                                 <?php foreach ($majors as $major) : ?>
-                                    <option value="<?=$major['major_id'];?>"><?=$major['major_name'];?></option>
+                                    <option value="<?= e($major['major_id']);?>"><?= e($major['major_name']);?></option>
                                 <?php endforeach; ?>
                             </select>
                         </td>

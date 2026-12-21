@@ -1,42 +1,12 @@
-<?php 
-session_start();
-include("db.php");
-?>
 <?php
-$msg = ""; 
+require __DIR__ . '/auth.php';
+
+$msg = "";
 if(isset($_POST['submitBtnLogin'])) {
-  $username = trim($_POST['username']);
-  if($username != "") {
-    try {
-      $query = "select *
-      from user
-      INNER JOIN login
-      ON user.user_id = login.user_id
-      where login.email =:username";
-
-      $stmt = $db->prepare($query);
-      $stmt->bindParam('username', $username, PDO::PARAM_STR);
-      $stmt->execute();
-      $count = $stmt->rowCount();
-      $row   = $stmt->fetch(PDO::FETCH_ASSOC);
-      if($count == 1 && !empty($row)) { 
-
-        $email = $row['email'];
-        $query = "insert into forgot_pw value ('$email');";
-        $stmt = $db->prepare($query);
-        $stmt->execute();
-        $letUser = "The Admin is notified that your password needs reseting. The admin will reset your password in 1-3 business days.";
-        echo $letUser;
-        }
-      else {
-        $msg = "Invalid email!";
-      }
-    } catch (PDOException $e) {
-      echo "Error : ".$e->getMessage();
-    }
-  } else {
-    $msg = "Email Empty";
-  }
+  check_csrf();
+  // Same answer whether or not the account exists, so this page cannot be used to look up emails
+  db_run($db, 'insert ignore into forgot_pw select email from login where email = ?', [trim($_POST['username'] ?? '')]);
+  $msg = "If that account exists, the Admin has been notified and will reset the password in 1-3 business days.";
 }
 ?>
 
@@ -69,11 +39,12 @@ if(isset($_POST['submitBtnLogin'])) {
       <section class="login">
         <h1>Forgot Password</h1>
         <form method="post">
+          <?= csrf_field() ?>
           <label for="fname">Email address</label><br />
           <input type="email" id="username" name="username" required  /><br />
           <br />
             <input type="submit" name="submitBtnLogin" id="submitBtnLogin" value="Submit" />
-            <span class="loginMsg"><?php echo @$msg;?></span>
+            <span class="loginMsg"><?php echo e($msg);?></span>
         </form>
       </section>
     </div>

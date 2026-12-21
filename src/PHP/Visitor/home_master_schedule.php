@@ -1,7 +1,5 @@
-<?php 
-session_start();
-include("../db.php");
-
+<?php
+require __DIR__ . '/../auth.php';
 
 $query_courses = 'select class_section.crn, class_section.course_name, course.course_id, department.department_name,  class_section.section, user.first_name, user.last_name, building.building_name, room.room_number, ts_day.day_id, period.period_start, period.period_end, semester.semester_name, class_section.available_seats   from class_section
 inner join department_faculty on class_section.faculty_id = department_faculty.faculty_id
@@ -249,10 +247,10 @@ $courses_statement->closeCursor();
             <input id="lol" class="block mt-5" type="submit" value="Submit"></p>
         </form>
         <script type="text/javascript">
-            document.getElementById('s_sem').value = "<?php echo $_POST['semester_name'];?>";
+            document.getElementById('s_sem').value = <?php echo js($_POST['semester_name']);?>;
         </script>
         <script type="text/javascript">
-            document.getElementById('s_dep').value = "<?php echo $_POST['department_name'];?>";
+            document.getElementById('s_dep').value = <?php echo js($_POST['department_name']);?>;
         </script> <?php 
             if(isset($_POST['department_name']) && $_POST['semester_name']){
                 $sem_name = $_POST['semester_name'];
@@ -270,11 +268,11 @@ $courses_statement->closeCursor();
                     inner join ts_day on time_slot.day_id = ts_day.time_slot_day
                     inner join period on time_slot.period_id = period.period_id
                     inner join semester on class_section.semester_id = semester.semester_id
-                    where class_section.semester_id = '." $sem_name ". '
+                    where class_section.semester_id = ? 
                     order by course.course_id;';
 
                     $courses_statement = $db->prepare($query_courses);
-                    $courses_statement->execute();
+                    $courses_statement->execute([trim($sem_name, "'")]);
                     $courses = $courses_statement->fetchAll();
                     $courses_statement->closeCursor();
                 }
@@ -291,11 +289,11 @@ $courses_statement->closeCursor();
                     inner join ts_day on time_slot.day_id = ts_day.time_slot_day
                     inner join period on time_slot.period_id = period.period_id
                     inner join semester on class_section.semester_id = semester.semester_id
-                    where class_section.semester_id = '." $sem_name ". '
-                    and department.department_name = '." $dep_name ".'
+                    where class_section.semester_id = ? 
+                    and department.department_name = ? 
                     order by course.course_id;';
                     $courses_statement = $db->prepare($query_courses);
-                    $courses_statement->execute();
+                    $courses_statement->execute([trim($sem_name, "'"), trim($dep_name, "'")]);
                     $courses = $courses_statement->fetchAll();
                     $courses_statement->closeCursor();
                 }
@@ -362,37 +360,37 @@ $courses_statement->closeCursor();
                     </tr>
                 </thead>
                 <tbody> <?php foreach ($courses as $course) : ?> <tr class="hover:bg-gray-50">
-                        <td><?php echo $course['crn']; ?> </td>
-                        <td><?php echo $course['course_name']; ?> </td>
-                        <td><?php echo $course['course_id']; ?> </td>
-                        <td><?php echo $course['department_name']; ?> </td>
-                        <td><?php echo $course['section']; ?> </td>
-                        <td><?php echo $course['first_name']." ".$course['last_name']; ?> </td>
-                        <td><?php echo $course['building_name']; ?> </td>
-                        <td><?php echo $course['room_number']; ?> </td>
-                        <td><?php echo $course['day_id']; ?> </td>
-                        <td><?php echo $course['period_start']; ?> </td>
-                        <td><?php echo $course['period_end']; ?> </td>
+                        <td><?php echo e($course['crn']); ?> </td>
+                        <td><?php echo e($course['course_name']); ?> </td>
+                        <td><?php echo e($course['course_id']); ?> </td>
+                        <td><?php echo e($course['department_name']); ?> </td>
+                        <td><?php echo e($course['section']); ?> </td>
+                        <td><?php echo e($course['first_name']." ".$course['last_name']); ?> </td>
+                        <td><?php echo e($course['building_name']); ?> </td>
+                        <td><?php echo e($course['room_number']); ?> </td>
+                        <td><?php echo e($course['day_id']); ?> </td>
+                        <td><?php echo e($course['period_start']); ?> </td>
+                        <td><?php echo e($course['period_end']); ?> </td>
                         <td><?php
                         $str = $course['semester_name'];
-                        echo substr($str, 0, strlen($str) - 2). ' '. substr($str,strlen($str)-2);
+                        echo e(substr($str, 0, strlen($str) - 2). ' '. substr($str,strlen($str)-2));
                         ?> </td>
                         <td><?php
-                        $result = $db->query('SELECT count(crn)
+                        $result = db_run($db, 'SELECT count(crn)
                         FROM student_history
-                        WHERE crn = '.$course['crn'].';');
+                        WHERE crn = ?;', [$course['crn']]);
 
                         while ($rows = $result->fetch()){
                             $numCrn = $rows['count(crn)'];
                         }
                             if( $course['semester_name'] == "Fall22"){
-                                echo $course['available_seats'];
+                                echo e($course['available_seats']);
                             }else if($course['semester_name'] == "Spring22"){
                                 $avaSeats =    $course['available_seats'] - $numCrn;
                                 if($avaSeats < 0 ){
                                     echo "0";
                                 }else{
-                                    echo $avaSeats;
+                                    echo e($avaSeats);
                                 }
                             }
                             else echo "No Seats Available";

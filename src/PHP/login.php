@@ -1,58 +1,35 @@
-<?php 
-session_start();
-include("db.php");
-?>
 <?php
-$msg = ""; 
+require __DIR__ . '/auth.php';
+
+$home_pages = [
+  'Student'    => './Student/student.php',
+  'Faculty'    => './Faculty/faculty.php',
+  'Admin'      => './Admin/admin.php',
+  'Researcher' => './Researcher/researcher.php',
+];
+$msg = "";
 if(isset($_POST['submitBtnLogin'])) {
-  $username = trim($_POST['username']);
-  $password = trim($_POST['password']);
-  if($username != "" && $password != "") {
-    try {
-      #$query = "select * from login where `email`=:username and `password`=:password";
-      $query = "select *
-      from user
-      INNER JOIN login
-      ON user.user_id = login.user_id
-      where login.email =:username AND login.password =:password ";
+  check_csrf();
+  $username = trim($_POST['username'] ?? '');
+  $password = $_POST['password'] ?? '';
+  $row = db_run($db, 'select user.*, login.email, login.password from user
+    inner join login on user.user_id = login.user_id
+    where login.email = ?', [$username])->fetch(PDO::FETCH_ASSOC);
 
-      $stmt = $db->prepare($query);
-      $stmt->bindParam('username', $username, PDO::PARAM_STR);
-      $stmt->bindValue('password', $password, PDO::PARAM_STR);
-      $stmt->execute();
-      $count = $stmt->rowCount();
-      $row   = $stmt->fetch(PDO::FETCH_ASSOC);
-      #if user_id == password 
-      if($count == 1 && !empty($row)) { 
-
-        $_SESSION['sess_user_id']   = $row['user_id'];
-        $_SESSION['sess_first_name'] = $row['first_name'];
-        $_SESSION['sess_last_name'] = $row['last_name'];
-        $_SESSION['sess_user_type'] = $row['user_type'];
-        $_SESSION['sess_email'] = $row['email'];
-
-        if($row['user_type'] == "Student"){
-            header("location: ./Student/student.php");
-        }
-        if($row['user_type'] == "Faculty"){
-            header("location: ./Faculty/faculty.php");
-        }
-        if($row['user_type'] == "Admin"){
-            header("location: ./Admin/admin.php");
-        } 
-        if($row['user_type'] == "Researcher"){
-            header("location: ./Researcher/researcher.php");
-        }       
-      }
-      else {
-        $msg = "Invalid email or password!";
-      }
-    } catch (PDOException $e) {
-      echo "Error : ".$e->getMessage();
-    }
-  } else {
-    $msg = "Both fields are required!";
+  // Unknown emails are checked against a throwaway hash, so they take as long as real ones
+  $hash = $row['password'] ?? password_hash('no such account', PASSWORD_DEFAULT);
+  if(password_verify($password, $hash) && $row && isset($home_pages[$row['user_type']])) {
+    session_regenerate_id(true);
+    unset($_SESSION['csrf_token']);
+    $_SESSION['sess_user_id']    = $row['user_id'];
+    $_SESSION['sess_first_name'] = $row['first_name'];
+    $_SESSION['sess_last_name']  = $row['last_name'];
+    $_SESSION['sess_user_type']  = $row['user_type'];
+    $_SESSION['sess_email']      = $row['email'];
+    header('Location: ' . $home_pages[$row['user_type']]);
+    exit;
   }
+  $msg = "Invalid email or password!";
 }
 ?>
 
@@ -85,6 +62,7 @@ if(isset($_POST['submitBtnLogin'])) {
       <section class="login">
         <h1>Login</h1>
         <form method="post">
+          <?= csrf_field() ?>
           <label for="fname">Email address</label><br />
           <input type="email" id="username" name="username" required  /><br />
           <br />
@@ -99,7 +77,7 @@ if(isset($_POST['submitBtnLogin'])) {
           <a href="forgot.php">Forgot your password?</a><br />
           <br />
             <input type="submit" name="submitBtnLogin" id="submitBtnLogin" value="Submit" />
-            <span class="loginMsg"><?php echo @$msg;?></span>
+            <span class="loginMsg"><?php echo e($msg);?></span>
         </form>
       </section>
     </div>

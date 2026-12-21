@@ -1,8 +1,8 @@
 <?php
 session_start();
-$_SESSION['sess_user_id'] = "";
-$_SESSION['sess_username'] = "";
-$_SESSION['sess_name'] = "";
-$_SESSION['sess_user_type'] = "";
-if(empty($_SESSION['sess_user_id'])) header("location: login.php");
-?>
+$_SESSION = [];
+$cookie = session_get_cookie_params();
+unset($cookie['lifetime']);
+setcookie(session_name(), '', ['expires' => 1] + $cookie);
+session_destroy();
+header('Location: login.php');

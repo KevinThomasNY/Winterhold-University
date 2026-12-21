@@ -1,16 +1,15 @@
-<?php 
-session_start();
-include("../db.php");
+<?php
+require __DIR__ . '/../auth.php';
 
 $var_value = $_GET['varname'];
 
 $query_courses = 'select * from prerequite
 inner join course on course.course_id = prerequite.prereq_id
 inner join department on department.department_id = course.department_id
-where prerequite.course_id ="'.$var_value.'";';
+where prerequite.course_id = ?;';
 
 $courses_statement = $db->prepare($query_courses);
-$courses_statement->execute();
+$courses_statement->execute([$var_value]);
 $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 
@@ -301,7 +300,7 @@ $courses_statement->closeCursor();
             </nav>
         </header>
 <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800"> <?php 
-            echo 'Prerequisites for '.$var_value.':';
+            echo e('Prerequisites for '.$var_value.':');
             ?> </span>
         <div class="mx-8 flex flex-col">
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
@@ -320,12 +319,12 @@ $courses_statement->closeCursor();
                             </thead>
                             <?php $pre ?>
                             <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php $pre = $course['prereq_id']; echo $course['prereq_id']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php $pre = $course['prereq_id']; echo e($course['prereq_id']); ?> </td>
                                     
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_credits']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['department_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['minimum_grade']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_credits']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['department_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['minimum_grade']); ?> </td>
                                 </tr><?php endforeach; ?> </tbody>
                         </table>
                     </div>
@@ -340,7 +339,7 @@ $courses_statement->closeCursor();
             if (x == 1) {
                 Swal.fire({
                     title: 'Warning!',
-                    text: "<?php echo 'There are no prerequisites for '.$var_value.'' ?> ",
+                    text: <?php echo js('There are no prerequisites for ' . $var_value) ?>,
                     icon: 'info',
                    type: "warning",
                    confirmButtonText: 'Take me back to course catolog!',

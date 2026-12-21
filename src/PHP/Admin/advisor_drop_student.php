@@ -1,3 +1,8 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+require_post();
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -19,20 +24,12 @@
 </body>
 
 </html> <?php
-session_start();
-include ("../db.php");
-if (isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-    #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-    
-} else {
-    header('location:../login.php');
-}
-$student_id = trim($_GET['id']);
-$faculty_id = trim($_GET['faculty_id']);
+$student_id = trim($_POST['id']);
+$faculty_id = trim($_POST['faculty_id']);
 try {
-    $query = "delete from advisor where faculty_id = $faculty_id and student_id = $student_id;";
+    $query = 'delete from advisor where faculty_id = ? and student_id = ?;';
     $stmt = $db->prepare($query);
-    $stmt->execute();
+    $stmt->execute([$faculty_id, $student_id]);
 ?> <script type="text/javascript">
     let timerInterval
     Swal.fire({

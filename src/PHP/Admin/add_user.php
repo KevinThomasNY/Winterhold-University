@@ -1,15 +1,8 @@
-<!-- Add a user--> <?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
-
-
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 ?>
-<!DOCTYPE html>
+<!-- Add a user--> <!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -63,7 +56,7 @@ include("../db.php");
             </nav>
         </header>
         <span class="m-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Add User</span>
-        <form action="user_validation.php" method="post" class="m-8">
+        <form action="user_validation.php" method="post" class="m-8"><?= csrf_field() ?>
             <h2 class="text-white">Select User Type:</h2>
                 <div class="relative inline-block w-100 text-gray-700">
                 <select required id="select" name="user_type" class=" my-5 w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">

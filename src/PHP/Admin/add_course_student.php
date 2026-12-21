@@ -1,11 +1,6 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 
 $student_id = $_POST['user_id'];
 
@@ -21,9 +16,9 @@ inner join ts_day on time_slot.day_id = ts_day.time_slot_day
 inner join period on time_slot.period_id = period.period_id
 inner join room on class_section.room_id = room.room_id
 inner join user on user.user_id = class_section.faculty_id
-where student_history.semester_id = "SEMS2022" and student_history.student_id = '.$student_id.';';
+where student_history.semester_id = "SEMS2022" and student_history.student_id = ?;';
 $courses_statement = $db->prepare($query_courses);
-$courses_statement->execute();
+$courses_statement->execute([$student_id]);
 $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 // Fall 2022 query
@@ -39,9 +34,9 @@ inner join ts_day on time_slot.day_id = ts_day.time_slot_day
 inner join period on time_slot.period_id = period.period_id
 inner join room on class_section.room_id = room.room_id
 inner join user on user.user_id = class_section.faculty_id
-where student_history.semester_id = "SEMF2022" and student_history.student_id = '.$student_id.';';
+where student_history.semester_id = "SEMF2022" and student_history.student_id = ?;';
 $courses_statement2 = $db->prepare($query_courses2);
-$courses_statement2->execute();
+$courses_statement2->execute([$student_id]);
 $courses2 = $courses_statement2->fetchAll();
 $courses_statement2->closeCursor();
 
@@ -121,10 +116,10 @@ $courses_statement2->closeCursor();
                                 </tr>
                             </thead>
                             <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['crn']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_id']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['first_name'] . " " . $course['last_name']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['crn']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_id']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['first_name'] . " " . $course['last_name']); ?> </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php if( $course['day_id'] == "MT"){
                                         echo "Monday/Tuesday";
                                     }else if( $course['day_id'] == "TW"){
@@ -146,13 +141,13 @@ $courses_statement2->closeCursor();
                                         echo "Friday";
                                     }
                                     else{
-                                        echo $course['day_id'];
+                                        echo e($course['day_id']);
                                     }
                                     ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['period_start']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['period_end']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['building_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['room_number']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['period_start']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['period_end']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['building_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['room_number']); ?> </td>
 
                                 </tr><?php endforeach; ?> </tbody>
                         </table>
@@ -161,7 +156,7 @@ $courses_statement2->closeCursor();
             </div>
         </div>
         <!-- Add class too Fall 2022 btn -->
-        <button type="button" class="block mx-8  text-white bg-green-700 hover:bg-green-800 focus:ring-4 focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 mr-2 mb-2 focus:outline-none dark:focus:ring-blue-800"><a href="add_course_ms_student.php?id=<?php echo $student_id ?>">Add Class For Fall 2022 <svg class="inline h-5 w-5 text-white"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="2"  stroke-linecap="round"  stroke-linejoin="round">  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />  <line x1="12" y1="8" x2="12" y2="16" />  <line x1="8" y1="12" x2="16" y2="12" /></svg> </a></button>
+        <button type="button" class="block mx-8  text-white bg-green-700 hover:bg-green-800 focus:ring-4 focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 mr-2 mb-2 focus:outline-none dark:focus:ring-blue-800"><a href="add_course_ms_student.php?id=<?php echo urlencode($student_id) ?>">Add Class For Fall 2022 <svg class="inline h-5 w-5 text-white"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="2"  stroke-linecap="round"  stroke-linejoin="round">  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />  <line x1="12" y1="8" x2="12" y2="16" />  <line x1="8" y1="12" x2="16" y2="12" /></svg> </a></button>
         <span class=" mx-8 my-4 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Fall 2022 Schedule</span>
         <div class="mx-8 flex flex-col">
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
@@ -183,10 +178,10 @@ $courses_statement2->closeCursor();
                                 </tr>
                             </thead>
                             <tbody> <?php foreach ($courses2 as $course2) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['crn']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['course_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['course_id']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['first_name'] . " " . $course2['last_name']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['crn']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['course_id']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['first_name'] . " " . $course2['last_name']); ?> </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php if( $course2['day_id'] == "MT"){
                                         echo "Monday/Tuesday";
                                     }else if( $course2['day_id'] == "TW"){
@@ -208,14 +203,14 @@ $courses_statement2->closeCursor();
                                         echo "Friday";
                                     }
                                     else{
-                                        echo $course2['day_id'];
+                                        echo e($course2['day_id']);
                                     }
                                     ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['period_start']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['period_end']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['building_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course2['room_number']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-red-600  hover:underline" href="drop_class_student.php?crn=<?php echo $course2['crn'] ?>&id=<?php echo $student_id; ?>"> Drop Class</a> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['period_start']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['period_end']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['building_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course2['room_number']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><form class="inline" method="post" action="drop_class_student.php"><?= csrf_field() ?><input type="hidden" name="crn" value="<?php echo e($course2['crn']) ?>"><input type="hidden" name="id" value="<?php echo e($student_id); ?>"><button type="submit" class="font-medium text-red-600  hover:underline">Drop Class</button></form> </td>
 
                                 </tr><?php endforeach; ?> </tbody>
                         </table>

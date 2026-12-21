@@ -1,12 +1,6 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
-
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 
 $query_holds = 'select * from hold';
 $hold_statement = $db->prepare($query_holds);
@@ -89,12 +83,12 @@ $hold_statement->closeCursor();
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
                 <div class="inline-block py-2 min-w-full sm:px-6 lg:px-8">
                     <div class="overflow-hidden shadow-md sm:rounded-lg">
-                    	<form action="saveHold.php" method="post">
-                    		<input type="hidden" name="user_id" value="<?= $_GET['id']?>"/>
+                    	<form action="saveHold.php" method="post"><?= csrf_field() ?>
+                    		<input type="hidden" name="user_id" value="<?= e($_GET['id']) ?>"/>
 	                        <select name="hold_id" style="width:50%;height:44px;color:#000;" required>
                                 <option value="">Select Hold</option>
 	                        	<?php foreach ($holds as $hold) : ?>
-	                        		<option value="<?= $hold['hold_id'];?>"><?= $hold['hold_type'];?></option>
+	                        		<option value="<?= e($hold['hold_id']);?>"><?= e($hold['hold_type']);?></option>
                         		<?php endforeach; ?>
 	                        </select>
 	                        <input type="submit" class="btn_add_hold" value="Add Hold +"/>

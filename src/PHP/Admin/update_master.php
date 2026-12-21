@@ -1,12 +1,6 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
-
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 
 $query_courses = 'select class_section.crn, class_section.course_name, course.course_id, department.department_name,  class_section.section, user.first_name, user.last_name, building.building_name, room.room_number, ts_day.day_id, period.period_start, period.period_end, semester.semester_name, class_section.available_seats   from class_section
 inner join department_faculty on class_section.faculty_id = department_faculty.faculty_id
@@ -144,52 +138,52 @@ $courses_statement->closeCursor();
                     </tr>
                 </thead>
                 <tbody> <?php foreach ($courses as $course) : ?> <tr class="hover:bg-gray-50">
-                        <td><?php echo $course['crn']; ?> </td>
-                        <td><?php echo $course['course_name']; ?> </td>
-                        <td><?php echo $course['course_id']; ?> </td>
-                        <td><?php echo $course['department_name']; ?> </td>
-                        <td><?php echo $course['section']; ?> </td>
-                        <td><?php echo $course['first_name']." ".$course['last_name']; ?> </td>
-                        <td><?php echo $course['building_name']; ?> </td>
-                        <td><?php echo $course['room_number']; ?> </td>
-                        <td><?php echo $course['day_id']; ?> </td>
-                        <td><?php echo $course['period_start']; ?> </td>
-                        <td><?php echo $course['period_end']; ?> </td>
+                        <td><?php echo e($course['crn']); ?> </td>
+                        <td><?php echo e($course['course_name']); ?> </td>
+                        <td><?php echo e($course['course_id']); ?> </td>
+                        <td><?php echo e($course['department_name']); ?> </td>
+                        <td><?php echo e($course['section']); ?> </td>
+                        <td><?php echo e($course['first_name']." ".$course['last_name']); ?> </td>
+                        <td><?php echo e($course['building_name']); ?> </td>
+                        <td><?php echo e($course['room_number']); ?> </td>
+                        <td><?php echo e($course['day_id']); ?> </td>
+                        <td><?php echo e($course['period_start']); ?> </td>
+                        <td><?php echo e($course['period_end']); ?> </td>
                         <td><?php
                         $str = $course['semester_name'];
-                        echo substr($str, 0, strlen($str) - 2). ' '. substr($str,strlen($str)-2);
+                        echo e(substr($str, 0, strlen($str) - 2). ' '. substr($str,strlen($str)-2));
                         ?> </td>
                         <td><?php
-                        $result = $db->query('SELECT count(crn)
+                        $result = db_run($db, 'SELECT count(crn)
                         FROM student_history
-                        WHERE crn = '.$course['crn'].';');
+                        WHERE crn = ?;', [$course['crn']]);
 
                         while ($rows = $result->fetch()){
                             $numCrn = $rows['count(crn)'];
                         }
                             if( $course['semester_name'] == "Fall22"){
-                                echo $course['available_seats'];
+                                echo e($course['available_seats']);
                             }else if($course['semester_name'] == "Spring22"){
                                 $avaSeats =    $course['available_seats'] - $numCrn;
                                 if($avaSeats < 0 ){
                                     echo "0";
                                 }
                                 else{
-                                    echo $avaSeats;
+                                    echo e($avaSeats);
                                 }
                             }
                             else echo "No Seats Available";
                          ?> </td>
-                        <td> <form action="update_class.php" method="post">
-                                        <input type="hidden" name="crn" value="<?php echo $course['crn'] ?>" />
-                                        <input type="hidden" name="first_name" value="<?php echo $course['first_name'] ?>" />
-                                        <input type="hidden" name="last_name" value="<?php echo $course['last_name'] ?>" />
-                                        <input type="hidden" name="day_id" value="<?php echo $course['day_id'] ?>" />
-                                        <input type="hidden" name="period_start" value="<?php echo $course['period_start'] ?>" />
-                                        <input type="hidden" name="period_end" value="<?php echo$course['period_end'] ?>" />
+                        <td> <form action="update_class.php" method="post"><?= csrf_field() ?>
+                                        <input type="hidden" name="crn" value="<?php echo e($course['crn']) ?>" />
+                                        <input type="hidden" name="first_name" value="<?php echo e($course['first_name']) ?>" />
+                                        <input type="hidden" name="last_name" value="<?php echo e($course['last_name']) ?>" />
+                                        <input type="hidden" name="day_id" value="<?php echo e($course['day_id']) ?>" />
+                                        <input type="hidden" name="period_start" value="<?php echo e($course['period_start']) ?>" />
+                                        <input type="hidden" name="period_end" value="<?php echo e($course['period_end']) ?>" />
                                         <input type="submit" name="whatever" value="Edit" id="hyperlink-style-button" />
                                     </form></td>
-                        <td><a class="font-medium text-red-600  hover:underline" href="drop_class.php?id=<?php echo $course['crn'] ?>"> Delete Class</a></td>
+                        <td><form class="inline" method="post" action="drop_class.php"><?= csrf_field() ?><input type="hidden" name="id" value="<?php echo e($course['crn']) ?>"><button type="submit" class="font-medium text-red-600  hover:underline">Delete Class</button></form></td>
                     </tr><?php endforeach; ?> </tbody>
             </table>
         </div>

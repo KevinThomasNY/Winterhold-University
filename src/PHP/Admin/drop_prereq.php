@@ -1,3 +1,8 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+require_post();
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -19,21 +24,13 @@
 </body>
 
 </html> <?php
-session_start();
-include ("../db.php");
-if (isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-    #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-    
-} else {
-    header('location:../login.php');
-}
-$prereq_id = trim($_GET['prereq_id']);
-$course_id = trim($_GET['course_id']);
+$prereq_id = trim($_POST['prereq_id']);
+$course_id = trim($_POST['course_id']);
 try {
-    $query = "DELETE from prerequite where course_id = '".$course_id."' and prereq_id = '".$prereq_id."';";
+    $query = 'DELETE from prerequite where course_id = ? and prereq_id = ?;';
 
     $stmt = $db->prepare($query);
-    $stmt->execute();
+    $stmt->execute([$course_id, $prereq_id]);
 ?> <script type="text/javascript">
     let timerInterval
     Swal.fire({

@@ -1,12 +1,6 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
-
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 
 $query_courses = 'select * from major
 inner join department on major.department_id = department.department_id;';
@@ -16,10 +10,10 @@ $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 
  $majorErr =  "";
- $ba = "'%B.A.'";
- $bs = "'%B.S.'";
- $ms = "'%M.S.'";
- $phd = "'%Ph.D.'";
+ $ba = '%B.A.';
+ $bs = '%B.S.';
+ $ms = '%M.S.';
+ $phd = '%Ph.D.';
 
 
 
@@ -112,7 +106,7 @@ $courses_statement->closeCursor();
                 </div>
             </nav>
         </header>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
+        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
             <!-- add a select box containing options -->
             <!-- for SELECT query -->
             <h2 class="text-white">Select Department:</h2>
@@ -151,14 +145,14 @@ $courses_statement->closeCursor();
                     </label>
                     <label class="inline-flex items-center ml-6">
                         <input type="radio" name="majorType" <?php if (isset($_POST['majorType']) && $_POST['majorType'] == 'both') echo "checked";?> value="both"><span class="ml-2">Both</span>
-                        <span class="error">* <?php echo $majorErr;?></span>
+                        <span class="error">* <?php echo e($majorErr);?></span>
                     </label>
                 </div>
             </div>
             <input class="block mt-5" type="submit" value="Submit"></p>
         </form>
         <script type="text/javascript">
-            document.getElementById('select').value = "<?php echo $_POST['department_name'];?>";
+            document.getElementById('select').value = <?php echo js($_POST['department_name']);?>;
         </script> <?php 
             if( $majorErr != "Major Type Required"){
                 if(isset($_POST['department_name']) && $_POST['majorType']){
@@ -176,45 +170,45 @@ $courses_statement->closeCursor();
                     else if ($dep_name == "'All Departments'" && $major_type == "undergraduate"){
                         $query_courses = 'select * from major
 inner join department on major.department_id = department.department_id
-where major.major_name LIKE '.$ba.' or major.major_name LIKE '.$bs.';';
+where major.major_name LIKE ? or major.major_name LIKE ?;';
                         $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute();
+                        $courses_statement->execute([$ba, $bs]);
                         $courses = $courses_statement->fetchAll();
                         $courses_statement->closeCursor();
                     }
                     else if ($dep_name == "'All Departments'" && $major_type == "graduate"){
                         $query_courses = 'select * from major
 inner join department on major.department_id = department.department_id
-where major.major_name LIKE '.$ms.' or major.major_name LIKE '.$phd.';';
+where major.major_name LIKE ? or major.major_name LIKE ?;';
                         $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute();
+                        $courses_statement->execute([$ms, $phd]);
                         $courses = $courses_statement->fetchAll();
                         $courses_statement->closeCursor();
                     }
                     else if ($dep_name != "'All Departments'" && $major_type == "graduate"){
                         $query_courses = 'select major.major_name, department_name from major
 inner join department on major.department_id = department.department_id
-where (major.major_name like '.$ms.' or major.major_name like '.$phd.') and department.department_name = '.$dep_name.';';
+where (major.major_name like ? or major.major_name like ?) and department.department_name = ?;';
                         $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute();
+                        $courses_statement->execute([$ms, $phd, trim($dep_name, "'")]);
                         $courses = $courses_statement->fetchAll();
                         $courses_statement->closeCursor();
                     }
                     else if ($dep_name != "'All Departments'" && $major_type == "undergraduate"){
                         $query_courses = 'select major.major_name, department_name from major
 inner join department on major.department_id = department.department_id
-where (major.major_name like '.$ba.' or major.major_name like '.$bs.') and department.department_name = '.$dep_name.';';
+where (major.major_name like ? or major.major_name like ?) and department.department_name = ?;';
                         $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute();
+                        $courses_statement->execute([$ba, $bs, trim($dep_name, "'")]);
                         $courses = $courses_statement->fetchAll();
                         $courses_statement->closeCursor();
                     }
                     else if ($dep_name != "'All Departments'" && $major_type == "both"){
                         $query_courses = 'select * from major
 inner join department on major.department_id = department.department_id
-where department.department_name = '." $dep_name ".';';
+where department.department_name = ?;';
                         $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute();
+                        $courses_statement->execute([trim($dep_name, "'")]);
                         $courses = $courses_statement->fetchAll();
                         $courses_statement->closeCursor();
                     }
@@ -246,8 +240,8 @@ where department.department_name = '." $dep_name ".';';
                                 </tr>
                             </thead>
                             <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['major_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['department_name']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['major_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['department_name']); ?> </td>
                                 </tr><?php endforeach; ?> </tbody>
                         </table>
                     </div>
@@ -260,7 +254,7 @@ where department.department_name = '." $dep_name ".';';
             if (x == 1) {
                 Swal.fire({
                     title: 'Warning!',
-                    text: "<?php echo 'There is no '.$_POST['majorType'].' degree from the '.$_POST['department_name'].' department.'; ?>",
+                    text: <?php echo js('There is no '.$_POST['majorType'].' degree from the '.$_POST['department_name'].' department.'); ?>,
                     icon: 'info',
                     confirmButtonText: 'Ok',
                     showCloseButton: true

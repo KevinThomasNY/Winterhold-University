@@ -1,12 +1,6 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
-
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 
 $query_courses = 'select time_slot.time_slot_id, ts_day.day_id, period.period_start, period.period_end from time_slot
 inner join ts_day on time_slot.day_id = ts_day.time_slot_day
@@ -69,7 +63,7 @@ $courses_statement->closeCursor();
             </nav>
         </header>
         <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Add Time Slot</span>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
+        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
             <h2 class="mt-3 text-white">Select Days:</h2>
             <input type="checkbox" name="day[]" value="M">
             <label> Monday</label><br>
@@ -117,9 +111,9 @@ $courses_statement->closeCursor();
                 $row_count++;
                 $period_id = "TSP{$row_count}";
                 try{
-                    $query = "insert into period (period_id,period_start,period_end) values ('$period_id','$start_time','$end_time');";
+                    $query = 'insert into period (period_id,period_start,period_end) values (?, ?, ?);';
                     $stmt = $db->prepare($query);
-                    $stmt->execute();
+                    $stmt->execute([$period_id, $start_time, $end_time]);
                     //Insert into TS_Day
                     //get each diferent day_id
                     $unique_day_id = array();
@@ -129,15 +123,15 @@ $courses_statement->closeCursor();
                     }
                     foreach ($unique_day_id as $day_value){
                         $time_slot_day = "TSD{$day_value}{$row_count}";
-                        $query = "insert into ts_day (time_slot_day,day_id) values ('$time_slot_day','$day_value');";
+                        $query = 'insert into ts_day (time_slot_day,day_id) values (?, ?);';
                         $stmt = $db->prepare($query);
-                        $stmt->execute();
+                        $stmt->execute([$time_slot_day, $day_value]);
                         //Insert into time_slot
                         $time_slot_id = "TS{$day_value}P{$row_count}";
                         $period_id = "TSP{$row_count}";
-                        $query2 = "insert into time_slot (time_slot_id, day_id, period_id) values ('$time_slot_id', '$time_slot_day', '$period_id');";
+                        $query2 = 'insert into time_slot (time_slot_id, day_id, period_id) values (?, ?, ?);';
                         $stmt = $db->prepare($query2);
-                        $stmt->execute();
+                        $stmt->execute([$time_slot_id, $time_slot_day, $period_id]);
                     }
                     echo "New start & end time added <br>";
                 }
@@ -166,9 +160,9 @@ $courses_statement->closeCursor();
                     //Selected day does not exist; insert new time into database
                     //Get row count from period database
                     try{
-                    $query = "insert into day (day_id) values ('$selected_days');";
+                    $query = 'insert into day (day_id) values (?);';
                     $stmt = $db->prepare($query);
-                    $stmt->execute();
+                    $stmt->execute([$selected_days]);
                     //Insert into TS_Day
                     //Insert based on period rows for the new selected day
                     
@@ -180,18 +174,18 @@ $courses_statement->closeCursor();
 
                     for($i = 1; $i <= $row_count; $i++){
                         $time_slot_day = "TSD{$selected_days}{$i}";
-                        $query = "insert into ts_day (time_slot_day,day_id) values ('$time_slot_day','$selected_days');";
+                        $query = 'insert into ts_day (time_slot_day,day_id) values (?, ?);';
                         $stmt = $db->prepare($query);
-                        $stmt->execute();
+                        $stmt->execute([$time_slot_day, $selected_days]);
                     }
                     for($i = 1; $i <= $row_count; $i++){
                          //Insert into time_slot
                         $time_slot_day = "TSD{$selected_days}{$i}";
                         $time_slot_id = "TS{$selected_days}P{$i}";
                         $period_id = "TSP{$i}";
-                        $query2 = "insert into time_slot (time_slot_id, day_id, period_id) values ('$time_slot_id', '$time_slot_day', '$period_id');";
+                        $query2 = 'insert into time_slot (time_slot_id, day_id, period_id) values (?, ?, ?);';
                         $stmt = $db->prepare($query2);
-                        $stmt->execute();
+                        $stmt->execute([$time_slot_id, $time_slot_day, $period_id]);
                     }
                     echo "New day(s)  added <br>";
 
@@ -229,10 +223,10 @@ $courses_statement->closeCursor();
                                 </tr>
                             </thead>
                             <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['time_slot_id']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['day_id']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['period_start']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['period_end']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['time_slot_id']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['day_id']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['period_start']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['period_end']); ?> </td>
                                 </tr><?php endforeach; ?> </tbody>
                         </table>
                     </div>

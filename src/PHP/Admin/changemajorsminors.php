@@ -1,11 +1,6 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 
 $student_id = $_GET['student_id'];
 
@@ -16,10 +11,10 @@ $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 
  $majorErr =  "";
- $ba = "'%B.A.'";
- $bs = "'%B.S.'";
- $ms = "'%M.S.'";
- $phd = "'%Ph.D.'";
+ $ba = '%B.A.';
+ $bs = '%B.S.';
+ $ms = '%M.S.';
+ $phd = '%Ph.D.';
 
 
 ?>
@@ -46,53 +41,53 @@ $courses_statement->closeCursor();
 if (($major_id != 0) && ($minor_id == 0))
         {
             $date = date("m/d/Y");
-            $query = "update `student_major` set major_id = $major_id where student_id = $student_id";
+            $query = 'update `student_major` set major_id = ? where student_id = ?';
             $stmt = $db->prepare($query);
-            $stmt->execute();
+            $stmt->execute([$major_id, $student_id]);
             header('location:./view_students.php');
             die();
         }
         else if (($major_id == 0) && ($minor_id != 0)){
             $date = date("m/d/Y");
             #check if minor already exits.
-            $result2 = $db->prepare("select * from student_minor where student_id = $student_id;");
-            $result2->execute();
+            $result2 = $db->prepare('select * from student_minor where student_id = ?;');
+            $result2->execute([$student_id]);
             $count = $result2->rowCount();
             if($count > 0){
-                $query = "update student_minor set minor_id = $minor_id where student_id = $student_id";
+                $query = 'update student_minor set minor_id = ? where student_id = ?';
                 $stmt = $db->prepare($query);
-                $stmt->execute();
-                echo $student_id;
+                $stmt->execute([$minor_id, $student_id]);
+                echo e($student_id);
                 header('location:./view_students.php');
                 die();
             }else{
-                $query = "insert into student_minor (minor_id, student_id, date_added) values ($minor_id, $student_id, '$date')";
+                $query = 'insert into student_minor (minor_id, student_id, date_added) values (?, ?, ?)';
                 $stmt = $db->prepare($query);
-                $stmt->execute();
+                $stmt->execute([$minor_id, $student_id, $date]);
                 header('location:./view_students.php');
                 die();
             }
         }
         else if (($major_id != 0) && ($minor_id != 0)){
             $date = date("m/d/Y");
-            $query = "update `student_major` set major_id = $major_id where student_id = $student_id";
+            $query = 'update `student_major` set major_id = ? where student_id = ?';
             $stmt = $db->prepare($query);
-            $stmt->execute();
+            $stmt->execute([$major_id, $student_id]);
 
             #check if minor already exits.
-            $result2 = $db->prepare("select * from student_minor where student_id = $student_id;");
-            $result2->execute();
+            $result2 = $db->prepare('select * from student_minor where student_id = ?;');
+            $result2->execute([$student_id]);
             $count = $result2->rowCount();
             if($count > 0){
-                $query = "update `student_minor` set minor_id = $minor_id where student_id = $student_id";
+                $query = 'update `student_minor` set minor_id = ? where student_id = ?';
                 $stmt = $db->prepare($query);
-                $stmt->execute();
+                $stmt->execute([$minor_id, $student_id]);
                 header('location:./view_students.php');
                 die();
             }else{
-                $query = "insert into student_minor (minor_id, student_id, date_added) values ($minor_id, $student_id, '$date')";
+                $query = 'insert into student_minor (minor_id, student_id, date_added) values (?, ?, ?)';
                 $stmt = $db->prepare($query);
-                $stmt->execute();
+                $stmt->execute([$minor_id, $student_id, $date]);
                 header('location:./view_students.php');
                 die();
             }
@@ -140,8 +135,8 @@ if (($major_id != 0) && ($minor_id == 0))
             </nav>
         </header>
         <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark: text-blue-800">Change Major OR Change Minor  For Undergraduate Student</span>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
-            <input type="hidden" name="student_id" value="<?= $student_id; ?>" />
+        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
+            <input type="hidden" name="student_id" value="<?= e($student_id); ?>" />
             <!-- add a select box containing options -->
             <!-- for SELECT query --> <?php
             // major
@@ -160,11 +155,11 @@ if (($major_id != 0) && ($minor_id == 0))
             ?> <div class="relative inline-block w-100 text-gray-700">
                 <p class="text-white">Select The Major dropdown</p>
                 <select id="select_01" name="major_id" class=" w-full my-3 h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="0"> - Select Major - </option> <?php foreach ($majors as $major) : ?> <option value="<?=$major['major_id'];?>"><?=$major['major_name'];?></option> <?php endforeach; ?>
+                    <option value="0"> - Select Major - </option> <?php foreach ($majors as $major) : ?> <option value="<?= e($major['major_id']);?>"><?= e($major['major_name']);?></option> <?php endforeach; ?>
                 </select>
                 <p class="text-white">Select The Minor Dropdown</p>
                 <select id="select_02" name="minor_id" class=" w-full my-3 h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="0"> - Select Minor - </option> <?php foreach ($minors as $minor) : ?> <option value="<?=$minor['minor_id'];?>"><?=$minor['minor_name'];?></option> <?php endforeach; ?>
+                    <option value="0"> - Select Minor - </option> <?php foreach ($minors as $minor) : ?> <option value="<?= e($minor['minor_id']);?>"><?= e($minor['minor_name']);?></option> <?php endforeach; ?>
                 </select>
             </div>
             <input class="block mt-5" type="submit" value="Submit"></p>

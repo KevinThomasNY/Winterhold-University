@@ -1,3 +1,8 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+require_post();
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -19,21 +24,13 @@
 </body>
 
 </html> <?php
-session_start();
-include ("../db.php");
-if (isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-    #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-    
-} else {
-    header('location:../login.php');
-}
 $user_id = trim($_POST['user_id']);
 $hold_id = trim($_POST['hold_id']);
 $date = date("m/d/Y");
 try {
-    $query = "insert into student_hold (student_id,hold_id,date_added) value ($user_id,$hold_id,'$date')";
+    $query = 'insert into student_hold (student_id,hold_id,date_added) value (?, ?, ?)';
     $stmt = $db->prepare($query);
-    $stmt->execute();
+    $stmt->execute([$user_id, $hold_id, $date]);
 ?> <script type="text/javascript">
     let timerInterval
     Swal.fire({

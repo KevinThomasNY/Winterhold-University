@@ -1,3 +1,8 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+require_post();
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -19,25 +24,15 @@
 </body>
 
 </html> <?php 
-session_start();
-
-include("../db.php");
-
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:../login.php');
-}
-
-$user_id = trim($_GET['id']);
-$hold_type = trim($_GET['hold']);
+$user_id = trim($_POST['id']);
+$hold_type = trim($_POST['hold']);
 
 try {
-	$query = "delete student_hold from student_hold
+	$query = 'delete student_hold from student_hold
 	inner join hold on hold.hold_id = student_hold.hold_id
-	where student_hold.student_id = " . $user_id . " and hold.hold_type = '" .$hold_type."' ;";
+	where student_hold.student_id = ? and hold.hold_type = ?;';
 	$stmt = $db->prepare($query); 
-	$stmt->execute();
+	$stmt->execute([$user_id, $hold_type]);
 			?> <script type="text/javascript">
     let timerInterval
     Swal.fire({
@@ -69,6 +64,7 @@ try {
 
 	
 } catch (PDOException $e) {
-	echo "Error : ".$e->getMessage();
+	error_log($e->getMessage());
+	echo 'Something went wrong. Please try again.';
 }
 ?>

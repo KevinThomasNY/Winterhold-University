@@ -1,3 +1,8 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+require_post();
+?>
 <!-- This file drops a student from Fall 2022 schedule -->
 <!DOCTYPE html>
 <html lang="en">
@@ -20,31 +25,27 @@
 </body>
 
 </html> <?php
-session_start();
-include ("../db.php");
-if (isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-    #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-    
-} else {
-    header('location:../login.php');
+$crn = $_POST['crn'];
+$student_id = $_POST['id'];
+// Only a class from the open registration term can be dropped, never past grades
+if (!db_run($db, 'select 1 from student_history where student_id = ? and crn = ? and semester_id = "SEMF2022"', [$student_id, $crn])->fetchColumn()) {
+    deny(400, 'This class is not on the Fall 2022 schedule.');
 }
-$crn = $_GET['crn'];
-$student_id = $_GET['id'];
 try {
     #Delete from student_history
-    $query = "DELETE From student_history where student_id = '$student_id' and crn = '$crn'";
+    $query = 'DELETE From student_history where student_id = ? and crn = ?';
     $stmt = $db->prepare($query);
-    $stmt->execute();
+    $stmt->execute([$student_id, $crn]);
     #Add seat to class_section
-    $result = $db->query("select available_seats from class_section where crn = '$crn'");
+    $result = db_run($db, 'select available_seats from class_section where crn = ?', [$crn]);
     while ($rows = $result->fetch()){
         $seats = $rows['available_seats'];
     }
     $seats = $seats + 1;
     #Execute query
-    $query = "update class_section set available_seats = '$seats' where crn = '$crn'";
+    $query = 'update class_section set available_seats = ? where crn = ?';
     $stmt = $db->prepare($query);
-    $stmt->execute();
+    $stmt->execute([$seats, $crn]);
 ?> <script type="text/javascript">
     let timerInterval
     Swal.fire({

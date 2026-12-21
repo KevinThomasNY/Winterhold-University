@@ -1,7 +1,5 @@
-<?php 
-session_start();
-include("../db.php");
-
+<?php
+require __DIR__ . '/../auth.php';
 
 $query_courses = 'select * from minor
 inner join department on minor.department_id = department.department_id;';
@@ -185,7 +183,7 @@ $courses_statement->closeCursor();
             <input class="block mt-5" type="submit" value="Submit"></p>
         </form>
         <script type="text/javascript">
-            document.getElementById('select').value = "<?php echo $_POST['department_name'];?>";
+            document.getElementById('select').value = <?php echo js($_POST['department_name']);?>;
         </script>
     <?php
                 if(isset($_POST['department_name']) ){
@@ -203,9 +201,9 @@ $courses_statement->closeCursor();
                     {
                         $query_courses = 'select * from minor
 inner join department on minor.department_id = department.department_id
-where department.department_name = '.$dep_name.';';
+where department.department_name = ?;';
                         $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute();
+                        $courses_statement->execute([trim($dep_name, "'")]);
                         $courses = $courses_statement->fetchAll();
                         $courses_statement->closeCursor();
                     }
@@ -228,8 +226,8 @@ where department.department_name = '.$dep_name.';';
                             <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
 
 
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['minor_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['department_name']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['minor_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['department_name']); ?> </td>
 
                                 </tr><?php endforeach; ?> </tbody>
                         </table>

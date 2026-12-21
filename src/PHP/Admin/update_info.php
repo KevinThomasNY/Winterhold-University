@@ -1,3 +1,8 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+require_post();
+?>
 <!-- Update User Info -->
 <!DOCTYPE html>
 <html lang="en">
@@ -20,24 +25,13 @@
 </body>
 
 </html> <?php
-session_start();
-include ("../db.php");
-if (isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "")
-{
-    #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-    
-}
-else
-{
-    header('location:../login.php');
-}
 $errorMsg = "";
 # Get data to input
 $user_id = $_POST['student_id'];
 $first_name = filter_input(INPUT_POST, "first_name");
 $last_name = filter_input(INPUT_POST, "last_name");
 $email = filter_input(INPUT_POST, "email");
-$password = filter_input(INPUT_POST, "password");
+$password = $_POST['password'] ?? '';
 $address = filter_input(INPUT_POST, "address");
 $city = filter_input(INPUT_POST, "city");
 $state = filter_input(INPUT_POST, "state");
@@ -47,13 +41,19 @@ $date_of_birth = filter_input(INPUT_POST, "date_of_birth");
 
     try{
     #Update user table in database
-    $query = "UPDATE user SET first_name = '$first_name', last_name = '$last_name', date_of_birth = '$date_of_birth', address = '$address', city = '$city', state = '$state', zip = $zip where user_id = $user_id;";
+    $query = 'UPDATE user SET first_name = ?, last_name = ?, date_of_birth = ?, address = ?, city = ?, state = ?, zip = ? where user_id = ?;';
     $stmt = $db->prepare($query);
-    $stmt->execute();
+    $stmt->execute([$first_name, $last_name, $date_of_birth, $address, $city, $state, $zip, $user_id]);
+    #A new password settles any reset request (matched on the old email, before it changes)
+    if ($password !== '') {
+        db_run($db, 'DELETE from forgot_pw where email_reset = (select email from login where user_id = ?)', [$user_id]);
+    }
     #Update Login table in database
-    $query2 = "UPDATE login SET email = '$email', password = '$password' where user_id = $user_id;";
-    $stmt = $db->prepare($query2);
-    $stmt->execute();
+    db_run($db, 'UPDATE login SET email = ? where user_id = ?', [$email, $user_id]);
+    #A blank password field means keep the current one
+    if ($password !== '') {
+        db_run($db, 'UPDATE login SET password = ? where user_id = ?', [password_hash($password, PASSWORD_DEFAULT), $user_id]);
+    }
     #Below is the Javascript success alert message
 ?> <script type="text/javascript">
     let timerInterval

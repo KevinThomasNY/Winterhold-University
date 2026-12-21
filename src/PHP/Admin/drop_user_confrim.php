@@ -1,3 +1,8 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+require_post();
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -19,27 +24,21 @@
 </body>
 
 </html> <?php 
-session_start();
-
-include("../db.php");
-
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:../login.php');
+$user_id = trim($_POST['id']);
+if ((int) $user_id === (int) $_SESSION['sess_user_id']) {
+    deny(400, 'You cannot delete your own account.');
 }
 
-$user_id = trim($_GET['id']);
-
 try {
-    $query = "delete from user where user_id = $user_id";
+    $query = 'delete from user where user_id = ?';
 	$stmt = $db->prepare($query); 
-	$stmt->execute();
+	$stmt->execute([$user_id]);
 	
     header('location:./view_all_users.php');
 
 	
 } catch (PDOException $e) {
-	echo "Error : ".$e->getMessage();
+	error_log($e->getMessage());
+	echo 'Something went wrong. Please try again.';
 }
 ?>

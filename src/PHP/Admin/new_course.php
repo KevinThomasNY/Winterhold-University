@@ -1,12 +1,6 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
-
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 
 $query_courses = 'select course.course_id, course.course_credits, course.course_name, department.department_name
 from course
@@ -70,7 +64,7 @@ $errorMsg = "";
             </nav>
         </header>
         <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Add New Course</span>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
+        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
             <!-- add a select box containing options -->
             <!-- for SELECT query -->
             <h2 class="text-white">Select Department:</h2>
@@ -106,7 +100,7 @@ $errorMsg = "";
         </form>
         <!-- When the admin selects submit button the value form the optin input is saved-->
         <script type="text/javascript">
-            document.getElementById('select').value = "<?php echo $_POST['department_name'];?>";
+            document.getElementById('select').value = <?php echo js($_POST['department_name']);?>;
         </script> <?php 
             if(isset($_POST['department_name'])){
                 $dep_name = $_POST['department_name'];
@@ -178,7 +172,7 @@ $errorMsg = "";
             Swal.fire({
                 icon: 'error',
                 title: 'Error...',
-                html: '<?php echo $errorMsg; ?>',
+                html: <?php echo js($errorMsg); ?>,
                 allowOutsideClick: false,
                 allowEscapeKey: false,
                 confirmButtonText: 'Go back!',
@@ -199,15 +193,15 @@ $errorMsg = "";
                             $department_name = str_wrap($dep_name,'%');
                             #department_name = %$dep_name%
                             #Get department id
-                            $result = $db->query('select department_id from department where department_name LIKE "'.$department_name.'";');
+                            $result = db_run($db, 'select department_id from department where department_name LIKE ?;', [$department_name]);
 
                             while ($rows = $result->fetch()){
                                 $department_id = $rows['department_id'];
                             }
                             #Execute query
-                            $query = "insert into course (course_id,course_name,course_credits,department_id) value ('$course_number','$course_name',$course_credits,$department_id)";
+                            $query = 'insert into course (course_id,course_name,course_credits,department_id) value (?, ?, ?, ?)';
                             $stmt = $db->prepare($query);
-                            $stmt->execute();
+                            $stmt->execute([$course_number, $course_name, $course_credits, $department_id]);
                             ?> <script type="text/javascript">
             let timerInterval
             Swal.fire({

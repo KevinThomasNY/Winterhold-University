@@ -1,20 +1,11 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Student');
 
-if(isset($_POST['department_name'])){
-    $student_id = $_POST['student_id']; 
-}else{
-    $student_id = $_GET['id'];
-}
+$student_id = $_SESSION['sess_user_id'];
 //Get student information
-$result = $db->query('select * from user
-where user.user_id = '.$student_id.';');
+$result = db_run($db, 'select * from user
+where user.user_id = ?;', [$student_id]);
 
 while ($rows = $result->fetch()){
 $first_name = $rows['first_name'];
@@ -133,9 +124,9 @@ $courses_statement->closeCursor();
                 </div>
             </nav>
         </header>
-        <h1 class="mx-8 mt-3 text-2xl text-white">Here you can add a class to <?php echo $first_name." " . $last_name . " 's Schedule"; ?></h1>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
-            <input type="hidden" name="student_id" value="<?= $student_id; ?>" />
+        <h1 class="mx-8 mt-3 text-2xl text-white">Here you can add a class to <?php echo e($first_name." " . $last_name . " 's Schedule"); ?></h1>
+        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
+            <input type="hidden" name="student_id" value="<?= e($student_id); ?>" />
             <div class="m-4"></div>
             <div class="relative inline-block w-100 text-gray-700">
                 <h2 class="text-white">Select Department:</h2>
@@ -163,7 +154,7 @@ $courses_statement->closeCursor();
             <input id="lol" class="block mt-5" type="submit" value="Submit"></p>
         </form>
         <script type="text/javascript">
-            document.getElementById('s_dep').value = "<?php echo $_POST['department_name'];?>";
+            document.getElementById('s_dep').value = <?php echo js($_POST['department_name']);?>;
         </script> <?php 
             if(isset($_POST['department_name'])){
                 $dep_name = $_POST['department_name'];
@@ -202,10 +193,10 @@ $courses_statement->closeCursor();
                     inner join period on time_slot.period_id = period.period_id
                     inner join semester on class_section.semester_id = semester.semester_id
                     where class_section.semester_id = "SEMF2022"
-                    and department.department_name = '." $dep_name ".'
+                    and department.department_name = ? 
                     order by course.course_id;';
                     $courses_statement = $db->prepare($query_courses);
-                    $courses_statement->execute();
+                    $courses_statement->execute([trim($dep_name, "'")]);
                     $courses = $courses_statement->fetchAll();
                     $courses_statement->closeCursor();
                 }
@@ -231,49 +222,49 @@ $courses_statement->closeCursor();
                     </tr>
                 </thead>
                 <tbody> <?php foreach ($courses as $course) : ?> <tr class="hover:bg-gray-50">
-                        <td><?php echo $course['crn']; ?> </td>
-                        <td><?php echo $course['course_name']; ?> </td>
-                        <td><?php echo $course['course_id']; ?> </td>
-                        <td><?php echo $course['department_name']; ?> </td>
-                        <td><?php echo $course['section']; ?> </td>
-                        <td><?php echo $course['first_name']." ".$course['last_name']; ?> </td>
-                        <td><?php echo $course['building_name']; ?> </td>
-                        <td><?php echo $course['room_number']; ?> </td>
-                        <td><?php echo $course['day_id']; ?> </td>
-                        <td><?php echo $course['period_start']; ?> </td>
-                        <td><?php echo $course['period_end']; ?> </td>
+                        <td><?php echo e($course['crn']); ?> </td>
+                        <td><?php echo e($course['course_name']); ?> </td>
+                        <td><?php echo e($course['course_id']); ?> </td>
+                        <td><?php echo e($course['department_name']); ?> </td>
+                        <td><?php echo e($course['section']); ?> </td>
+                        <td><?php echo e($course['first_name']." ".$course['last_name']); ?> </td>
+                        <td><?php echo e($course['building_name']); ?> </td>
+                        <td><?php echo e($course['room_number']); ?> </td>
+                        <td><?php echo e($course['day_id']); ?> </td>
+                        <td><?php echo e($course['period_start']); ?> </td>
+                        <td><?php echo e($course['period_end']); ?> </td>
                         <td><?php
-                        $result = $db->query('SELECT count(crn)
+                        $result = db_run($db, 'SELECT count(crn)
                         FROM student_history
-                        WHERE crn = '.$course['crn'].';');
+                        WHERE crn = ?;', [$course['crn']]);
 
                         while ($rows = $result->fetch()){
                             $numCrn = $rows['count(crn)'];
                         }
                             if( $course['semester_name'] == "Fall22"){
-                                echo $course['available_seats'];
+                                echo e($course['available_seats']);
                             }else if($course['semester_name'] == "Spring22"){
                                 $avaSeats =    $course['available_seats'] - $numCrn;
                                 if($avaSeats < 0 ){
                                     echo "0";
                                 }else{
-                                    echo $avaSeats;
+                                    echo e($avaSeats);
                                 }
                             }
                             else echo "No Seats Available";
                          ?> </td>
                         <td>
                             <?php
-                        $result = $db->query('SELECT count(crn)
+                        $result = db_run($db, 'SELECT count(crn)
                         FROM student_history
-                        WHERE crn = '.$course['crn'].';');
+                        WHERE crn = ?;', [$course['crn']]);
 
                         while ($rows = $result->fetch()){
                             $numCrn = $rows['count(crn)'];
                         }
                         $avaSeats =    $course['available_seats'] - $numCrn;
                             if($avaSeats > 0){  ?>
-                            <a href="insert_class_student.php?crn=<?php echo $course['crn']; ?>&student_id=<?php echo $student_id; ?>" class="text-blue-600">Add Class </a>
+                            <form class="inline" method="post" action="insert_class_student.php"><?= csrf_field() ?><input type="hidden" name="crn" value="<?php echo e($course['crn']); ?>"><input type="hidden" name="student_id" value="<?php echo e($student_id); ?>"><button type="submit" class="text-blue-600">Add Class</button></form>
                             <?php }else{
                                 echo "No more avaiable seats";
                             }?>

@@ -1,11 +1,9 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
+?>
 <!-- View the student address and edit info --> <?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+
 $crn = $_POST['crn'];
 $first_name = $_POST['first_name'];
 $last_name = $_POST['last_name'];
@@ -14,7 +12,7 @@ $period_start = $_POST['period_start'];
 $period_end = $_POST['period_end'];
 
 //The below query is used to get all details from class section
-$result = $db->query('select * from class_section where crn = '.$crn.';');
+$result = db_run($db, 'select * from class_section where crn = ?;', [$crn]);
 
 while ($rows = $result->fetch()){
     $course_name = $rows['course_name'];
@@ -74,31 +72,31 @@ while ($rows = $result->fetch()){
                 </div>
             </nav>
         </header>
-        <span class="m-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Update Class for <?php echo $course_name; ?></span> <?php
+        <span class="m-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Update Class for <?php echo e($course_name); ?></span> <?php
             //Get all faculty
             $query_faculty = 'select distinct user.user_id, user.first_name, user.last_name, department.department_name, user.date_of_birth, user.address, user.city, user.state, user.zip  from user
             inner join faculty on faculty.faculty_id = user.user_id
             inner join department_faculty on department_faculty.faculty_id = faculty.faculty_id
             inner join department on department.department_id = department_faculty.department_id
             inner join faculty_history on faculty.faculty_id = faculty_history.faculty_id
-            where faculty.faculty_id != '.$faculty_id.' and user_type = "Faculty";';
+            where faculty.faculty_id != ? and user_type = "Faculty";';
             $faculty_statement = $db->prepare($query_faculty);
-            $faculty_statement->execute();
+            $faculty_statement->execute([$faculty_id]);
             $facultys = $faculty_statement->fetchAll();
             $faculty_statement->closeCursor();
-            ?> <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
+            ?> <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
             <!-- Passing Hidden Inputs -->
-            <input type="hidden" name="crn" value="<?= $crn; ?>" />
-            <input type="hidden" name="first_name" value="<?= $first_name; ?>" />
-            <input type="hidden" name="last_name" value="<?= $last_name; ?>" />
-            <input type="hidden" name="day_id" value="<?= $day_id; ?>" />
-            <input type="hidden" name="period_start" value="<?= $period_start; ?>" />
-            <input type="hidden" name="period_end" value="<?= $period_end; ?>" />
+            <input type="hidden" name="crn" value="<?= e($crn); ?>" />
+            <input type="hidden" name="first_name" value="<?= e($first_name); ?>" />
+            <input type="hidden" name="last_name" value="<?= e($last_name); ?>" />
+            <input type="hidden" name="day_id" value="<?= e($day_id); ?>" />
+            <input type="hidden" name="period_start" value="<?= e($period_start); ?>" />
+            <input type="hidden" name="period_end" value="<?= e($period_end); ?>" />
             <!-- Faculty drop down -->
             <h2 class="mx-8 mt-5 text-white">Change Professor:</h2>
             <div class="mx-8 relative inline-block w-100 text-gray-700">
                 <select required id="select" name="faculty_id" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="<?php echo $faculty_id ?>"> <?php echo $first_name . " " . $last_name . " (Current Professor)"; ?> </option> <?php foreach ($facultys as $faculty) : ?> <option value="<?=$faculty['user_id'];?>"><?=$faculty['first_name'] . " " . $faculty['last_name']. " (Department: " . $faculty['department_name'].")";?></option> <?php endforeach; ?>
+                    <option value="<?php echo e($faculty_id) ?>"> <?php echo e($first_name . " " . $last_name . " (Current Professor)"); ?> </option> <?php foreach ($facultys as $faculty) : ?> <option value="<?= e($faculty['user_id']);?>"><?= e($faculty['first_name'] . " " . $faculty['last_name']. " (Department: " . $faculty['department_name'].")");?></option> <?php endforeach; ?>
                 </select>
                 <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
                     <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
@@ -111,15 +109,15 @@ while ($rows = $result->fetch()){
             inner join ts_day on time_slot.day_id = ts_day.time_slot_day
             inner join day on ts_day.day_id = day.day_id
             inner join period on period.period_id = time_slot.period_id
-            where time_slot_id != "'.$time_slot_id.'" order by ts_day.day_id ;';
+            where time_slot_id != ? order by ts_day.day_id ;';
             $ts_statement = $db->prepare($query_ts);
-            $ts_statement->execute();
+            $ts_statement->execute([$time_slot_id]);
             $tss = $ts_statement->fetchAll();
             $ts_statement->closeCursor();
             ?> <h2 class="mx-8 mt-5 text-white">Change Time/Day:</h2>
             <div class="mx-8 relative inline-block w-100 text-gray-700">
                 <select required id="select" name="time_slot_id" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="<?php echo $time_slot_id ?>"> <?php echo $day_id." ".$period_start."-".$period_end . " (Current Time/Day)"; ?> </option> <?php foreach ($tss as $ts) : ?> <option value="<?=$ts['time_slot_id'];?>"><?=$ts['day_id'] . "  " . $ts['period_start']."-". $ts['period_end'];?></option> <?php endforeach; ?>
+                    <option value="<?php echo e($time_slot_id) ?>"> <?php echo e($day_id." ".$period_start."-".$period_end . " (Current Time/Day)"); ?> </option> <?php foreach ($tss as $ts) : ?> <option value="<?= e($ts['time_slot_id']);?>"><?= e($ts['day_id'] . "  " . $ts['period_start']."-". $ts['period_end']);?></option> <?php endforeach; ?>
                 </select>
                 <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
                     <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
@@ -138,7 +136,7 @@ while ($rows = $result->fetch()){
                     $build_statement->closeCursor();
                     ?> <div class="mx-8 relative inline-block w-100 text-gray-700">
                 <select required id="select" name="room" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="<?php echo $room_id ?>"><?php echo $room_id ." (Current Building/Room)" ?> </option> <?php foreach ($builds as $build) : ?> <option value="<?=$build['room_id'];?>"><?=$build['building_used'] . "  " . $build['room_number']?></option> <?php endforeach; ?>
+                    <option value="<?php echo e($room_id) ?>"><?php echo e($room_id ." (Current Building/Room)") ?> </option> <?php foreach ($builds as $build) : ?> <option value="<?= e($build['room_id']);?>"><?= e($build['building_used'] . "  " . $build['room_number']) ?></option> <?php endforeach; ?>
                 </select>
                 <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
                     <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
@@ -148,7 +146,7 @@ while ($rows = $result->fetch()){
             </div>
             <!-- Select seat amount -->
             <h2 class="mx-8 mt-5 text-white">Change Seats Available:</h2>
-            <input type="number" value="<?php echo $available_seats ?>" name="seats" class=" mx-8 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-30 p-2.5" min="1" max="30" required>
+            <input type="number" value="<?php echo e($available_seats) ?>" name="seats" class=" mx-8 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-30 p-2.5" min="1" max="30" required>
             <!-- Submit Button -->
             <input class=" mx-8 block mt-5" type="submit" value="Update"></p>
         </form> <?php
@@ -162,24 +160,24 @@ while ($rows = $result->fetch()){
             //Check if Professor, time, & room are all the same.
             //Therefore, don't have to update faculty_history
             if($faculty_id == $f_faculty_id && $time_slot_id == $f_time_slot_id && $room_id == $f_room){
-                $query = "update class_section set available_seats = ".$f_seats." where crn = ".$crn."";
+                $query = 'update class_section set available_seats = ? where crn = ?';
                 if($f_seats != $available_seats){
                     ?> <h2 class="mx-8 mt-5 text-white">Available Seats Updated</h2> <?php
                 }
                 $stmt = $db->prepare($query);
-                $stmt->execute();
+                $stmt->execute([$f_seats, $crn]);
             }
             else{
                 //Check if professor has room to teach.
                 //The below query is used to get current class amount
-                    $result = $db->query('select count(crn) as count
+                    $result = db_run($db, 'select count(crn) as count
                     from class_section
-                    where semester_id = "SEMF2022" and faculty_id = "'.$f_faculty_id.'";');
+                    where semester_id = "SEMF2022" and faculty_id = ?;', [$f_faculty_id]);
 
                     while ($rows = $result->fetch()){
                     $current_classes = $rows['count'];
                     }
-                    ?> <h2 class="mx-8 mt-5 text-white">This Professor is currently teaching <?php echo $current_classes; ?> classes</h2> <?php    
+                    ?> <h2 class="mx-8 mt-5 text-white">This Professor is currently teaching <?php echo e($current_classes); ?> classes</h2> <?php    
                     // echo "This Professor is currently teaching " . $current_classes . " classes";
                     // echo "<br>";
                     if((($current_classes == 2) && ($faculty_id != $f_faculty_id)) || (($current_classes == 4) && ($faculty_id != $f_faculty_id)) ){
@@ -191,7 +189,7 @@ while ($rows = $result->fetch()){
                         //Check for a time conflict
                         //Get Professor's current time slots
                         $tsArray = array();
-                        $result2 = $db->query('select time_slot_id from class_section where faculty_id = '.$f_faculty_id.' and semester_id = "SEMF2022"');
+                        $result2 = db_run($db, 'select time_slot_id from class_section where faculty_id = ? and semester_id = "SEMF2022"', [$f_faculty_id]);
                         //the professors timeslots are stored in an array
                         while ($rows2 = $result2->fetch()){
                         $tsArray[] = $rows2['time_slot_id'];
@@ -204,35 +202,35 @@ while ($rows = $result->fetch()){
                             ?> <h2 class="mx-8 mt-5 text-white">The Professor is free to teach at this time and day.</h2> <?php
                             //Check if there is a room & time conflict
                             $ser = $db->prepare('select * from class_section 
-                            where semester_id = "SEMS2022" and time_slot_id = "'.$f_time_slot_id.'" and room_id = "'.$f_room.'"');
-                            $ser->execute();
+                            where semester_id = "SEMS2022" and time_slot_id = ? and room_id = ?');
+                            $ser->execute([$f_time_slot_id, $f_room]);
                             $count = $ser->rowCount();
                             if($count == 0){
                                 //room-time is avaialable
                                 //Delete the old faculty from faculty_history
-                                $query = 'DELETE from faculty_history where crn = '.$crn.'';
+                                $query = 'DELETE from faculty_history where crn = ?';
                                 $stmt = $db->prepare($query);
-                                $stmt->execute();
+                                $stmt->execute([$crn]);
                                 //Insert new faculty_id into faculty_history
                                 //Get course_id
-                                $result = $db->query('select course_id from course where course_name = "'.$course_name.'"');
+                                $result = db_run($db, 'select course_id from course where course_name = ?', [$course_name]);
                                 while ($rows = $result->fetch()){
                                 $course_id = $rows['course_id'];
                                 }
                                 //Search for Building_id
-                                $result = $db->query('select building_id from room
-                                where room_id = "'.$f_room.'";');
+                                $result = db_run($db, 'select building_id from room
+                                where room_id = ?;', [$f_room]);
                                 //Get building_id
                                 while ($rows = $result->fetch()){
                                 $building_id = $rows['building_id'];
                                 }                                                                   
-                                $query = "INSERT into faculty_history values ($f_faculty_id, $crn, 'SEMF2022', '$course_id')";
+                                $query = "INSERT into faculty_history values (?, ?, 'SEMF2022', ?)";
                                 $stmt = $db->prepare($query);
-                                $stmt->execute();                        
+                                $stmt->execute([$f_faculty_id, $crn, $course_id]);                        
                                 //Update the Master Schedule
-                                $query = "UPDATE class_section set time_slot_id = '$f_time_slot_id', building_id = $building_id, room_id = '$f_room', faculty_id = $f_faculty_id, available_seats = $f_seats where crn = $crn";
+                                $query = 'UPDATE class_section set time_slot_id = ?, building_id = ?, room_id = ?, faculty_id = ?, available_seats = ? where crn = ?';
                                 $stmt = $db->prepare($query);
-                                $stmt->execute();
+                                $stmt->execute([$f_time_slot_id, $building_id, $f_room, $f_faculty_id, $f_seats, $crn]);
                                 ?> <h2 class="mx-8 mt-5 text-white">No room/time conflict, <span class="text-green-500">Class Updated!</span></h2> <?php                  
                             }
                             else{

@@ -1,12 +1,10 @@
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Student');
+?>
 <!-- Degree Audit shows: GPA, course taken, current courses, and courses left from major/minor requirements -->
 <?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
+
 //get variables from form in view_student.php
 $student_id = $_SESSION['sess_user_id'];
 
@@ -14,9 +12,9 @@ $query_user = 'select user.first_name, user.last_name, advisor.date_of_assignmen
 inner join user on user.user_id = advisor.faculty_id
 inner join department_faculty on department_faculty.faculty_id = advisor.faculty_id
 inner join department on department.department_id = department_faculty.department_id
-where advisor.student_id = '. $student_id .';';
+where advisor.student_id = ?;';
 $user_statement = $db->prepare($query_user);
-$user_statement->execute();
+$user_statement->execute([$student_id]);
 $users = $user_statement->fetchAll();
 $user_statement->closeCursor();
 
@@ -90,9 +88,9 @@ $user_statement->closeCursor();
                                 </tr>
                             </thead>
                             <tbody> <?php foreach ($users as $user) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $user['first_name'] . " " . $user['last_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $user['date_of_assignment']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $user['department_name']; ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($user['first_name'] . " " . $user['last_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($user['date_of_assignment']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($user['department_name']); ?> </td>
 
                                 </tr><?php endforeach; ?> </tbody>
                         </table>

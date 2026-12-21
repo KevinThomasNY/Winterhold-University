@@ -3,7 +3,7 @@
         <ul class="flex flex-col py-4 space-y-1">
             <li class="px-5 hidden md:block">
                 <div class="flex flex-row items-center h-8">
-                    <div class="text-sm font-light tracking-wide text-gray-400 uppercase"><?php echo $_SESSION['sess_user_type'] . ':<h1>' . $_SESSION['sess_first_name'] . " " . $_SESSION['sess_last_name'] . '</h1>'; ?> </div>
+                    <div class="text-sm font-light tracking-wide text-gray-400 uppercase"><?php echo e($_SESSION['sess_user_type']) . ':<h1>' . e($_SESSION['sess_first_name'] . ' ' . $_SESSION['sess_last_name']) . '</h1>'; ?> </div>
                 </div>
             </li>
             <!-- <li>

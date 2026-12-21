@@ -1,12 +1,6 @@
-<?php 
-session_start();
-if(isset($_SESSION['sess_user_id']) && $_SESSION['sess_user_id'] != "") {
-  #echo '<h1>Welcome '.$_SESSION['sess_first_name']. " " .$_SESSION['sess_last_name']. '</h1>';
-} else { 
-  header('location:login.php');
-}
-include("../db.php");
-
+<?php
+require __DIR__ . '/../auth.php';
+require_role('Admin');
 
 $query_courses = 'select course.course_id, course.course_credits, course.course_name, department.department_name
 from course
@@ -73,7 +67,7 @@ $courses_statement->closeCursor();
                 </div>
             </nav>
         </header>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
+        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
             <!-- add a select box containing options -->
             <!-- for SELECT query -->
             <h2 class="text-white">Select Department:</h2>
@@ -102,7 +96,7 @@ $courses_statement->closeCursor();
             <input class="block mt-5" type="submit" value="Submit"></p>
         </form>
         <script type="text/javascript">
-            document.getElementById('select').value = "<?php echo $_POST['department_name'];?>";
+            document.getElementById('select').value = <?php echo js($_POST['department_name']);?>;
         </script> <?php 
             if(isset($_POST['department_name'])){
                 $dep_name = $_POST['department_name'];
@@ -121,9 +115,9 @@ $courses_statement->closeCursor();
                     $query_courses = 'select course.course_id, course.course_credits, course.course_name, department.department_name
                     from course
                     inner join department on course.department_id = department.department_id
-                    where department.department_name = '." $dep_name ". ';';
+                    where department.department_name = ?;';
                     $courses_statement = $db->prepare($query_courses);
-                    $courses_statement->execute();
+                    $courses_statement->execute([trim($dep_name, "'")]);
                     $courses = $courses_statement->fetchAll();
                     $courses_statement->closeCursor();
                 }
@@ -146,13 +140,13 @@ $courses_statement->closeCursor();
                                 </tr>
                             </thead>
                             <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_id']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['course_credits']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo $course['department_name']; ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-blue-600 dark:text-blue-500 hover:underline" href="view_prereq.php?varname=<?php echo $course['course_id'] ?>">View Prerequisites</a> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-green-500 hover:underline" href="edit_prereq.php?id=<?php echo $course['course_id'] ?>">Edit </a> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-red-600  hover:underline" href="drop_course.php?id=<?php echo $course['course_id'] ?>"> Delete Course</a> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_id']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_credits']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['department_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-blue-600 dark:text-blue-500 hover:underline" href="view_prereq.php?varname=<?php echo urlencode($course['course_id']) ?>">View Prerequisites</a> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-green-500 hover:underline" href="edit_prereq.php?id=<?php echo urlencode($course['course_id']) ?>">Edit </a> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><form class="inline" method="post" action="drop_course.php"><?= csrf_field() ?><input type="hidden" name="id" value="<?php echo e($course['course_id']) ?>"><button type="submit" class="font-medium text-red-600  hover:underline">Delete Course</button></form> </td>
 
                                 </tr><?php endforeach;?> </tbody>
 
