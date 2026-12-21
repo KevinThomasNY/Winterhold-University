@@ -1,7 +1,5 @@
 <?php
 require __DIR__ . '/../auth.php';
-require_role('Admin');
+require_role(Role::ADMIN);
 require_post();
-
-$problems = delete_course($db, $_POST['id'] ?? '');
-show_result($problems, 'Course Deleted Successfully...', 'home_course_catolog.php');
+show_result(delete_course($db, input('id')), 'Course Deleted Successfully...', 'home_course_catolog.php');

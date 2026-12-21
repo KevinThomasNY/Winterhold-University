@@ -1,194 +1,31 @@
 <?php
-// Majors, filtered by level.
-
-$query_courses = 'select * from major
-inner join department on major.department_id = department.department_id;';
-$courses_statement = $db->prepare($query_courses);
-$courses_statement->execute();
-$courses = $courses_statement->fetchAll();
-$courses_statement->closeCursor();
-
- $majorErr =  "";
- $ba = '%B.A.';
- $bs = '%B.S.';
- $ms = '%M.S.';
- $phd = '%Ph.D.';
+// Majors, filtered by department and level.
+const MAJOR_FILTERS = [
+    'undergraduate' => ['Undergraduate', 'Undergraduate Majors', Level::UNDERGRADUATE],
+    'graduate' => ['Graduate', 'Graduate Majors', Level::GRADUATE],
+    'both' => ['Both', 'All Majors', null],
+];
+$chosen = input('majorType');
+$missing = is_post() && $chosen === '';
+[, $title, $level] = MAJOR_FILTERS[$chosen] ?? MAJOR_FILTERS['both'];
+$majors = major_list($db, $missing ? null : chosen_department(), $level);
 
 page_start('Majors', ['alerts']);
+form_start();
+department_field($db);
 ?>
+            <p class="mt-4 text-white">Major Type:</p>
+            <?php foreach (MAJOR_FILTERS as $value => [$label]) : ?>
+            <label class="mr-6 text-white"><input<?= attributes(['type' => 'radio', 'name' => 'majorType', 'value' => $value, 'checked' => $value === $chosen]) ?>> <?= e($label) ?></label>
+            <?php endforeach; ?>
+            <span class="error">* <?= $missing ? 'Major Type Required' : '' ?></span>
 <?php
-        if ($_SERVER["REQUEST_METHOD"] == "POST") { 
-    if(empty($_POST['majorType'])){
-        $majorErr = "Major Type Required"; ?> <script type="text/javascript">
-        let timerInterval
-        Swal.fire({
-            title: 'Please Select a Major Type',
-            html: 'I will close in <b></b> milliseconds.',
-            timer: 1500,
-            timerProgressBar: true,
-            didOpen: () => {
-                Swal.showLoading()
-                const b = Swal.getHtmlContainer().querySelector('b')
-                timerInterval = setInterval(() => {
-                    b.textContent = Swal.getTimerLeft()
-                }, 100)
-            },
-            willClose: () => {
-                clearInterval(timerInterval)
-            }
-        }).then((result) => {
-            /* Read more about handling dismissals below */
-            if (result.dismiss === Swal.DismissReason.timer) {
-                console.log('I was closed by the timer')
-            }
-        })
-    </script> <?php }
+form_end();
+heading($title);
+data_table(['Major Name' => 'major_name', 'Department Name' => 'department_name'], $majors);
+if ($missing) {
+    popup(['title' => 'Please Select a Major Type', 'timer' => REMINDER_POPUP_MS, 'timerProgressBar' => true]);
+} elseif (is_post()) {
+    empty_popup($majors, 'Warning!', "There is no $chosen degree from the " . input('department_name') . ' department.');
 }
-    ?>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
-            <!-- add a select box containing options -->
-            <!-- for SELECT query -->
-            <h2 class="text-white">Select Department:</h2>
-            <div class="relative inline-block w-100 text-gray-700">
-                <select id="select" name="department_name" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <?php department_options($db); ?>
-
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" fill-rule="evenodd"></path>
-                    </svg>
-                </div>
-            </div>
-            <div class="mt-4">
-                <span class="text-white-700">Major Type:</span>
-                <div class="mt-2">
-                    <label class="inline-flex items-center">
-                        <input  type="radio" class="form-radio" name="majorType" value="undergraduate" <?php if (isset($_POST['majorType']) && $_POST['majorType'] == 'undergraduate') echo "checked";?>>
-                        <span class="ml-2">Undergraduate</span>
-                    </label>
-                    <label class="inline-flex items-center ml-6">
-                        <input type="radio" class="form-radio" name="majorType" value="graduate" <?php if (isset($_POST['majorType']) && $_POST['majorType'] == 'graduate') echo "checked";?>>
-                        <span class="ml-2">Graduate</span>
-                    </label>
-                    <label class="inline-flex items-center ml-6">
-                        <input type="radio" name="majorType" <?php if (isset($_POST['majorType']) && $_POST['majorType'] == 'both') echo "checked";?> value="both"><span class="ml-2">Both</span>
-                        <span class="error">* <?php echo e($majorErr);?></span>
-                    </label>
-                </div>
-            </div>
-            <input class="block mt-5" type="submit" value="Submit"></p>
-        </form>
-        <script type="text/javascript">
-            document.getElementById('select').value = <?php echo js($_POST['department_name'] ?? null);?>;
-        </script> <?php 
-            if( $majorErr != "Major Type Required"){
-                if(isset($_POST['department_name']) && $_POST['majorType']){
-                    $dep_name = $_POST['department_name'];
-                    $major_type = $_POST['majorType'];
-
-                    if($dep_name == "'All Departments'" && $major_type == "both"){
-                        $query_courses = 'select * from major
-                        inner join department on major.department_id = department.department_id;';
-                        $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute();
-                        $courses = $courses_statement->fetchAll();
-                        $courses_statement->closeCursor();
-                    }
-                    else if ($dep_name == "'All Departments'" && $major_type == "undergraduate"){
-                        $query_courses = 'select * from major
-inner join department on major.department_id = department.department_id
-where major.major_name LIKE ? or major.major_name LIKE ?;';
-                        $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute([$ba, $bs]);
-                        $courses = $courses_statement->fetchAll();
-                        $courses_statement->closeCursor();
-                    }
-                    else if ($dep_name == "'All Departments'" && $major_type == "graduate"){
-                        $query_courses = 'select * from major
-inner join department on major.department_id = department.department_id
-where major.major_name LIKE ? or major.major_name LIKE ?;';
-                        $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute([$ms, $phd]);
-                        $courses = $courses_statement->fetchAll();
-                        $courses_statement->closeCursor();
-                    }
-                    else if ($dep_name != "'All Departments'" && $major_type == "graduate"){
-                        $query_courses = 'select major.major_name, department_name from major
-inner join department on major.department_id = department.department_id
-where (major.major_name like ? or major.major_name like ?) and department.department_name = ?;';
-                        $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute([$ms, $phd, trim($dep_name, "'")]);
-                        $courses = $courses_statement->fetchAll();
-                        $courses_statement->closeCursor();
-                    }
-                    else if ($dep_name != "'All Departments'" && $major_type == "undergraduate"){
-                        $query_courses = 'select major.major_name, department_name from major
-inner join department on major.department_id = department.department_id
-where (major.major_name like ? or major.major_name like ?) and department.department_name = ?;';
-                        $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute([$ba, $bs, trim($dep_name, "'")]);
-                        $courses = $courses_statement->fetchAll();
-                        $courses_statement->closeCursor();
-                    }
-                    else if ($dep_name != "'All Departments'" && $major_type == "both"){
-                        $query_courses = 'select * from major
-inner join department on major.department_id = department.department_id
-where department.department_name = ?;';
-                        $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute([trim($dep_name, "'")]);
-                        $courses = $courses_statement->fetchAll();
-                        $courses_statement->closeCursor();
-                    }
-                }
-         } ?> <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800"><?php 
-            if(!isset($_POST['majorType'])){ 
-               echo 'All Majors' ?> <?php } else { 
-                switch($_POST['majorType']){
-                   case "undergraduate":
-                        echo 'Undergraduate Majors';
-                        break;
-                   case "graduate":
-                        echo 'Graduate Majors';
-                        break;
-                   case "both":
-                        echo 'All Majors';
-                        break;
-               }
-           } ?></span>
-        <div class="mx-8 flex flex-col">
-            <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
-                <div class="inline-block py-2 min-w-full sm:px-6 lg:px-8">
-                    <div class="overflow-hidden shadow-md sm:rounded-lg">
-                        <table id="myTable" class="min-w-full">
-                            <thead class="bg-gray-50 dark:bg-gray-700">
-                                <tr>
-                                    <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> Major Name </th>
-                                    <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> Department Name </th>
-                                </tr>
-                            </thead>
-                            <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['major_name']); ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['department_name']); ?> </td>
-                                </tr><?php endforeach; ?> </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-        </table>
-        <?php if (isset($_POST['majorType'], $_POST['department_name'])) : ?>
-        <script type="text/javascript">
-            let x = document.getElementById("myTable").rows.length;
-            if (x == 1) {
-                Swal.fire({
-                    title: 'Warning!',
-                    text: <?php echo js('There is no '.$_POST['majorType'].' degree from the '.trim($_POST['department_name'], "'").' department.'); ?>,
-                    icon: 'info',
-                    confirmButtonText: 'Ok',
-                    showCloseButton: true
-                })
-            }
-        </script>
-        <?php endif; ?>
-<?php page_end();
+page_end();

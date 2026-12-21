@@ -1,9 +1,8 @@
 <?php
 require __DIR__ . '/../auth.php';
-require_role('Student');
-
-$student_id = $_SESSION['sess_user_id'];
+require_role(Role::STUDENT);
+$student_id = signed_in('user_id');
+$level = Level::GRADUATE;
 $next = 'view_degree.php';
 $heading = 'Change Major';
-
-require __DIR__ . '/../pages/changemajors.php';
+require __DIR__ . '/../pages/change_program.php';

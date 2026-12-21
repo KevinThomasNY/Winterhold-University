@@ -1,4 +1,4 @@
 <?php
 require __DIR__ . '/../auth.php';
-require_role('Faculty');
+require_role(Role::FACULTY);
 require __DIR__ . '/../pages/home_course_catolog.php';

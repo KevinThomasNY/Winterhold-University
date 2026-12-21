@@ -1,72 +1,119 @@
 <?php
-// Works out the dates of any semester. Used by the seed script and when an
-// admin starts the next semester. Fall 2026 and Spring 2027 match the dates
-// SUNY Old Westbury published; other years follow the same pattern.
+// Semester IDs and dates. Used by the app and by the seed script. Fall 2026 and
+// Spring 2027 match the dates SUNY Old Westbury published; other years follow
+// the same pattern.
+//
+// An ID is SEM, F or S for the season, and the year: SEMF2026 is Fall 2026.
+
+const SEMESTER_LETTERS = [Season::FALL => 'F', Season::SPRING => 'S'];
+const SEMESTER_ID = '/^SEM([FS])(\d{4})$/';
+
+// Days after the first day of classes
+const ADD_DROP_ENDS = 6;
+const SEMESTER_DAYS = [
+    Season::FALL => ['next registration' => 57, 'withdraw' => 101, 'finals' => 108, 'end' => 114],
+    Season::SPRING => ['next registration' => 78, 'withdraw' => 59, 'finals' => 107, 'end' => 113],
+];
+const SPRING_BREAK_DAYS = [47, 54];
+const GRADING_DAYS = 7;     // after the last day of finals
+
+function semester_id(string $season, int $year): string
+{
+    return 'SEM' . SEMESTER_LETTERS[$season] . $year;
+}
+
+/** SEMF2026 -> ['Fall', 2026] */
+function semester_parts(string $id): array
+{
+    if (!preg_match(SEMESTER_ID, $id, $parts)) {
+        throw new InvalidArgumentException("$id is not a semester.");
+    }
+    return [array_search($parts[1], SEMESTER_LETTERS, true), (int) $parts[2]];
+}
 
 /** SEMF2026 -> SEMS2027 -> SEMF2027 */
 function next_semester_id(string $id): string
 {
-    $year = (int) substr($id, 4);
-    return $id[3] === 'F' ? 'SEMS' . ($year + 1) : 'SEMF' . $year;
+    [$season, $year] = semester_parts($id);
+    return $season === Season::FALL ? semester_id(Season::SPRING, $year + 1) : semester_id(Season::FALL, $year);
 }
 
-/** The semester row (without term_status) and its calendar events. */
+/** SEMF2026 -> SEMS2026 -> SEMF2025 */
+function previous_semester_id(string $id): string
+{
+    [$season, $year] = semester_parts($id);
+    return $season === Season::FALL ? semester_id(Season::SPRING, $year) : semester_id(Season::FALL, $year - 1);
+}
+
+/** SEMF2026 -> SEMF2025 */
+function semester_year_before(string $id): string
+{
+    [$season, $year] = semester_parts($id);
+    return semester_id($season, $year - 1);
+}
+
+/** Classes start on the Monday between the 22nd and the 28th of August or January. */
+function semester_start(string $id): DateTimeImmutable
+{
+    [$season, $year] = semester_parts($id);
+    return new DateTimeImmutable(($season === Season::FALL ? "$year-08-21" : "$year-01-21") . ' next monday');
+}
+
+/** The semester row (without term_status) and its calendar_event rows, both by column. */
 function semester_plan(string $id): array
 {
-    $fall = $id[3] === 'F';
-    $year = (int) substr($id, 4);
+    [$season, $year] = semester_parts($id);
+    $days = SEMESTER_DAYS[$season];
     $start = semester_start($id);
-    $day = fn (int $days): DateTimeImmutable => $start->modify("+$days days");
-    $on = fn (string $date): DateTimeImmutable => new DateTimeImmutable($date);
+    $day = fn (int $after): DateTimeImmutable => $start->modify("$after days");
+    $on = fn (string $date): DateTimeImmutable => new DateTimeImmutable("$date $year");
 
-    if ($fall) {
-        $opens = semester_start('SEMS' . $year)->modify('+78 days');
-        [$nextOpens, $finals, $end] = [57, 108, 114];
-        $labor = $on("first monday of september $year");
-        $thanks = $on("fourth thursday of november $year");
-        $events = [
-            [$labor, null, 'Labor Day: no classes'],
-            [$thanks->modify('-1 day'), $thanks->modify('+2 days'), 'Thanksgiving break'],
+    if ($season === Season::FALL) {
+        $thanksgiving = $on('fourth thursday of november');
+        $holidays = [
+            [$on('first monday of september'), null, 'Labor Day: no classes'],
+            [$thanksgiving->modify('-1 day'), $thanksgiving->modify('+2 days'), 'Thanksgiving break'],
         ];
-        $withdraw = 101;
     } else {
-        $opens = semester_start('SEMF' . ($year - 1))->modify('+57 days');
-        [$nextOpens, $finals, $end] = [78, 107, 113];
-        $events = [
-            [$on("third monday of february $year"), null, "Presidents' Day: no classes"],
-            [$day(47), $day(54), 'Spring break'],
-            [$day($end + 1), null, 'Commencement'],
+        $holidays = [
+            [$on('third monday of february'), null, "Presidents' Day: no classes"],
+            [...array_map($day, SPRING_BREAK_DAYS), 'Spring break'],
+            [$day($days['end'] + 1), null, 'Commencement'],
         ];
-        $withdraw = 59;
     }
-    $gradesDue = $day($end + 7);
-    $next = $fall ? 'Spring ' . ($year + 1) : "Fall $year";
+
+    $previous = previous_semester_id($id);
+    $registration = semester_start($previous)->modify(SEMESTER_DAYS[semester_parts($previous)[0]]['next registration'] . ' days');
+    $gradesDue = $day($days['end'] + GRADING_DAYS);
     $events = [
         [$day(-1), null, 'Residence halls open'],
         [$start, null, 'First day of classes'],
-        [$day(6), null, 'Last day to add or drop a class'],
-        [$day($nextOpens), null, "Registration opens for $next"],
-        [$day($withdraw), null, 'Last day to withdraw from a class'],
-        [$day($finals - 1), null, 'Last day of classes'],
-        [$day($finals), $day($end), 'Final exams'],
+        [$day(ADD_DROP_ENDS), null, 'Last day to add or drop a class'],
+        [$day($days['next registration']), null, 'Registration opens for ' . implode(' ', semester_parts(next_semester_id($id)))],
+        [$day($days['withdraw']), null, 'Last day to withdraw from a class'],
+        [$day($days['finals'] - 1), null, 'Last day of classes'],
+        [$day($days['finals']), $day($days['end']), 'Final exams'],
         [$gradesDue, null, 'Grades due'],
-        ...$events,
+        ...$holidays,
     ];
     usort($events, fn ($a, $b) => $a[0] <=> $b[0]);
 
     return [
         'row' => [
-            $id, ($fall ? 'Fall' : 'Spring') . substr((string) $year, 2), $year,
-            $start->format('n/j/Y'), $day($end)->format('n/j/Y'), $opens->format('n/j/Y'),
-            $day(6)->format('n/j/Y'), $gradesDue->format('n/j/Y'),
+            'semester_id' => $id,
+            'semester_name' => $season . substr((string) $year, 2),
+            'semester_year' => $year,
+            'semester_start_time' => $start->format(DISPLAY_DATE),
+            'semester_end_time' => $day($days['end'])->format(DISPLAY_DATE),
+            'registration_date' => $registration->format(DISPLAY_DATE),
+            'drop_course' => $day(ADD_DROP_ENDS)->format(DISPLAY_DATE),
+            'grade_due' => $gradesDue->format(DISPLAY_DATE),
         ],
-        'events' => array_map(fn ($event) => [$id, $event[0]->format('Y-m-d'), $event[1]?->format('Y-m-d'), $event[2]], $events),
+        'events' => array_map(fn ($event) => [
+            'semester_id' => $id,
+            'starts_on' => $event[0]->format(DATABASE_DATE),
+            'ends_on' => $event[1]?->format(DATABASE_DATE),
+            'event_name' => $event[2],
+        ], $events),
     ];
-}
-
-/** Classes start on the Monday between the 22nd and the 28th. */
-function semester_start(string $id): DateTimeImmutable
-{
-    $year = substr($id, 4);
-    return new DateTimeImmutable(($id[3] === 'F' ? "$year-08-21" : "$year-01-21") . ' next monday');
 }

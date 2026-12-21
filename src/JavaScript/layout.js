@@ -18,5 +18,5 @@ document.addEventListener("keydown", (event) => {
 
 // Sortable tables. The table gets its own box, so it can scroll sideways.
 if (window.jQuery && jQuery.fn.DataTable) {
-  jQuery("#example").DataTable({ dom: 'lf<"table-scroll"t>ip' });
+  jQuery(".sortable-table").DataTable({ dom: 'lf<"table-scroll"t>ip' });
 }

@@ -14,18 +14,6 @@ Loading the 3D Model
 /* 
 login.html styling
 */
-input[type="submit"] {
-  background-color: var(--clr-red-accent);
-  padding: 0.5em 1.5em;
-  border: var(--clr-red-accent);
-  font-size: clamp(1rem, 2.5vw, 1.3rem);
-  font-weight: 400;
-  color: var(--clr-white);
-  cursor: pointer;
-  border-radius: 8px;
-  width: 150px;
-}
-
 .login {
   display: grid;
   align-items: center;
@@ -36,29 +24,19 @@ input[type="submit"] {
   font-size: clamp(2rem, 2.5vw, 2.25rem);
   margin-bottom: 1rem;
 }
-input[type="password"] {
+.login input[type="password"],
+.login input[type="email"] {
   width: 350px;
   padding: 15px 15px;
   box-sizing: border-box;
   background-color: var(--clr-card-design);
   color: var(--clr-white);
-  border-radius: 8px;
-  border: 1px solid #72778f;
-  -webkit-text-security: disc;
-  font-size: 20px;
-}
-input[type="email"] {
-  width: 350px;
-  padding: 15px 15px;
-  box-sizing: border-box;
-  background-color: var(--clr-card-design);
-  color: var(--clr-white);
-  border-radius: 8px;
-  border: 1px solid #72778f;
+  border-radius: var(--border-radius);
+  border: 1px solid var(--clr-card-design);
   font-size: 20px;
 }
 
-label {
+.login label {
   font-size: clamp(1rem, 2.5vw, 1.5rem);
 }
 .login a {

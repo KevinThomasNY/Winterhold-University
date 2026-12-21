@@ -14,6 +14,7 @@
 
 declare(strict_types=1);
 ini_set('memory_limit', '512M');
+require '/var/www/html/PHP/constants.php';
 require '/var/www/html/PHP/calendar.php';
 
 const FIRST_TERM = 'SEMF2017';
@@ -21,10 +22,46 @@ const CURRENT = 'SEMF2026';
 const REGISTRATION = 'SEMS2027';
 
 const EMAIL_DOMAIN = 'winterhold.example';
-const POINTS = [
-    'A' => 4.0, 'A-' => 3.7, 'B+' => 3.3, 'B' => 3.0, 'B-' => 2.7, 'C+' => 2.3,
-    'C' => 2.0, 'C-' => 1.7, 'D+' => 1.3, 'D' => 1.0, 'D-' => 0.7, 'F' => 0.0,
-];
+const RANDOM_SEED = 2017;       // another number gives another school
+const ROWS_PER_INSERT = 500;
+const STAFF_PER_OFFICE = 3;     // admins, and as many researchers
+const WEEKS_OF_CLASSES = 16;
+const THANKSGIVING_WEEK = 13;
+
+// How many new students arrive, from and to. Fall classes grow by two every year.
+const NEW_UNDERGRADUATES = [155, 170];
+const NEW_GRADUATES = [40, 46];
+const NEW_IN_SPRING = [18, 26];
+
+// Chances in percent
+const HAS_MINOR = 25;
+const FRESH_FROM_SCHOOL = 85;
+const PART_TIME_GRADUATE = 40;
+const PART_TIME_UNDERGRADUATE = 13;
+const GRADUATE_IN_SPRING = 35;
+const REGISTERS_EARLY = 88;
+const TAKES_ONE_CLASS_LESS = 12;
+const ALREADY_GRADED = 75;      // current classes that have grades
+const GETS_A_HOLD = 4;
+const CHANGES_MAJOR = 4;
+
+const GOOD_STANDING = 2.0;      // a lower GPA means trouble
+const MAX_SEMESTERS = 14;       // after this most students give up
+const FULL_LOAD_CREDITS = 12;
+
+// Students need this many credits before courses with these numbers
+const ADVANCED_COURSES = [4000 => 32, 5000 => 64];
+const FINAL_YEAR_COURSE = 4900;     // no electives from here on
+
+// Class sizes, by lowest course number
+const CLASS_SEATS = [6000 => 16, 5000 => 20, 4000 => 24, 3000 => 26, 0 => 28];
+
+// Rows of the hold and department tables
+const ACADEMIC_HOLD = 1;
+const DISCIPLINARY_HOLD = 2;
+const FINANCIAL_HOLD = 3;
+const COMPUTER_SCIENCE = 6;     // the department, which also covers mathematics
+const COMPUTER_SCIENCE_BS = 7;  // the major
 
 // id => [name, office, professors in 2017, professors in 2026]. Each department also has a chair.
 const DEPARTMENTS = [
@@ -91,7 +128,7 @@ function randomDate(int $fromYear, int $toYear): string
 
 function insert(PDO $db, string $table, array $rows, string $columns = ''): void
 {
-    foreach (array_chunk($rows, 500) as $chunk) {
+    foreach (array_chunk($rows, ROWS_PER_INSERT) as $chunk) {
         $row = '(' . implode(',', array_fill(0, count($chunk[0]), '?')) . ')';
         $sql = "INSERT INTO `$table` $columns VALUES " . implode(',', array_fill(0, count($chunk), $row));
         $db->prepare($sql)->execute(array_merge(...$chunk));
@@ -113,7 +150,7 @@ function randomGrade(float $ability, float $difficulty): string
 {
     $score = 0.45 + $ability * 0.75 + bell() * 0.65 - $difficulty;
     if (chance($score < -0.9 ? 22 : 1.5)) {
-        return 'W';
+        return WITHDRAWN;
     }
     $limits = [
         'A' => 1.15, 'A-' => 0.8, 'B+' => 0.5, 'B' => 0.15, 'B-' => -0.1, 'C+' => -0.35,
@@ -124,14 +161,14 @@ function randomGrade(float $ability, float $difficulty): string
             return $grade;
         }
     }
-    return 'F';
+    return FAILING_GRADE;
 }
 
 function gradePointAverage(array $student, array $courses): float
 {
     $points = $credits = 0;
     foreach ($student['best'] as $courseId => $grade) {
-        $points += POINTS[$grade] * $courses[$courseId]['credits'];
+        $points += GRADE_POINTS[$grade] * $courses[$courseId]['credits'];
         $credits += $courses[$courseId]['credits'];
     }
     return $credits ? $points / $credits : 0.0;
@@ -140,7 +177,7 @@ function gradePointAverage(array $student, array $courses): float
 /** Credits so far. $withCurrent also counts classes that have no grade yet. */
 function creditsEarned(array $student, array $courses, bool $withCurrent = false): int
 {
-    $earned = array_filter($student['best'], fn ($grade) => $grade !== 'F');
+    $earned = array_filter($student['best'], fn ($grade) => $grade !== FAILING_GRADE);
     if ($withCurrent) {
         $earned += $student['inProgress'];
     }
@@ -166,13 +203,19 @@ function canTake(array $student, string $courseId, array $courses, int $credits,
             return false;
         }
     }
-    return $student['graduate']
-        || ($course['number'] < 5000 || $credits >= 64) && ($course['number'] < 4000 || $credits >= 32);
+    foreach ($student['graduate'] ? [] : ADVANCED_COURSES as $number => $needed) {
+        if ($course['number'] >= $number && $credits < $needed) {
+            return false;
+        }
+    }
+    return true;
 }
 
+/** Counts semesters, so they can be compared. */
 function termIndex(string $term): int
 {
-    return (int) substr($term, 4) * 2 + ($term[3] === 'F' ? 1 : 0);
+    [$season, $year] = semester_parts($term);
+    return $year * 2 + ($season === Season::FALL ? 1 : 0);
 }
 
 // ------------------------------------------------------- connect and reset
@@ -218,7 +261,7 @@ runSqlFile($db, 'schema.sql');
 
 // One transaction, so an interrupted run leaves no half-filled database behind.
 $db->beginTransaction();
-mt_srand(2017);
+mt_srand(RANDOM_SEED);
 
 $terms = [FIRST_TERM];
 while (end($terms) !== REGISTRATION) {
@@ -254,39 +297,40 @@ $addUser = function (int $id, string $type, int $bornFrom, int $bornTo, ?string 
 
 $admins = [];
 $researchers = [];
-for ($i = 1; $i <= 3; $i++) {
-    $access = $i === 1 ? 'Full Access' : 'Restricted Access';
-    $admins[] = [$addUser(1000000 + $i, 'Admin', 1965, 1990, $i === 1 ? 'admin' : null)['id'], $access];
-    $researchers[] = [$addUser(3000000 + $i, 'Researcher', 1965, 1990, $i === 1 ? 'researcher' : null)['id'], $access];
+for ($i = 1; $i <= STAFF_PER_OFFICE; $i++) {
+    $access = $i === 1 ? FULL_ACCESS : RESTRICTED_ACCESS;
+    $admins[] = [$addUser(USER_ID_BASE[Role::ADMIN] + $i, Role::ADMIN, 1965, 1990, $i === 1 ? 'admin' : null)['id'], $access];
+    $researchers[] = [$addUser(USER_ID_BASE[Role::RESEARCHER] + $i, Role::RESEARCHER, 1965, 1990, $i === 1 ? 'researcher' : null)['id'], $access];
 }
 
 $faculty = [];
 $departmentRows = [];
 $departmentFaculty = [];
 $professors = [];
-$id = 2000000;
+$id = USER_ID_BASE[Role::FACULTY];
 foreach (DEPARTMENTS as $deptId => [$deptName, $office, $atStart, $now]) {
-    $chair = $addUser(++$id, 'Faculty', 1955, 1975);
-    $faculty[] = [$chair['id'], 'Chair', 'Full-Time'];
-    $departmentFaculty[] = [$deptId, $chair['id'], randomDate(2000, 2012), '100%'];
+    $chair = $addUser(++$id, Role::FACULTY, 1955, 1975);
+    $faculty[] = [$chair['id'], Rank::CHAIR, Load::FULL_TIME];
+    $departmentFaculty[] = [$deptId, $chair['id'], randomDate(2000, 2012), PERCENT_TIME[Load::FULL_TIME]];
     [$secFirst, $secLast] = array_pop($names);
     $phone = sprintf('(212) 555-01%02d', $deptId);
     $departmentRows[] = [$deptId, $deptName, $chair['id'], $office, $chair['email'], $phone, $chair['name'], "$secFirst $secLast"];
 
     for ($i = 1; $i <= $now; $i++) {
         // The demo professor is the first one in the computer science department.
-        $isDemo = $deptId === 6 && $i === 1;
+        $isDemo = $deptId === COMPUTER_SCIENCE && $i === 1;
         // Newer professors joined one after the other between 2018 and 2024
         $joined = $i <= $atStart ? 0 : 2018 + intdiv(6 * ($i - $atStart - 1), max(1, $now - $atStart - 1));
-        $prof = $addUser(++$id, 'Faculty', $joined ? 1965 : 1955, $joined ? 1992 : 1985, $isDemo ? 'faculty' : null);
+        $prof = $addUser(++$id, Role::FACULTY, $joined ? 1965 : 1955, $joined ? 1992 : 1985, $isDemo ? 'faculty' : null);
         $partTime = $i >= 3 && $i % 4 === 3;
-        $faculty[] = [$prof['id'], 'Professor', $partTime ? 'Part-Time' : 'Full-Time'];
-        $departmentFaculty[] = [$deptId, $prof['id'], $joined ? "8/15/$joined" : randomDate(2002, 2016), $partTime ? '50%' : '100%'];
+        $contract = $partTime ? Load::PART_TIME : Load::FULL_TIME;
+        $faculty[] = [$prof['id'], Rank::PROFESSOR, $contract];
+        $departmentFaculty[] = [$deptId, $prof['id'], $joined ? "8/15/$joined" : randomDate(2002, 2016), PERCENT_TIME[$contract]];
         $professors[$deptId][$prof['id']] = [
-            'id' => $prof['id'], 'load' => $partTime ? 2 : 4, 'partTime' => $partTime, 'demo' => $isDemo,
+            'id' => $prof['id'], 'load' => TEACHING_LIMITS[$contract], 'partTime' => $partTime, 'demo' => $isDemo,
             // One department covers both computer science and mathematics
-            'field' => $deptId === 6 ? ($i % 2 ? 'CS' : 'MA') : null,
-            'from' => $joined ? termIndex("SEMF$joined") : 0, 'taught' => [],
+            'field' => $deptId === COMPUTER_SCIENCE ? ($i % 2 ? 'CS' : 'MA') : null,
+            'from' => $joined ? termIndex(semester_id(Season::FALL, $joined)) : 0, 'taught' => [],
         ];
     }
 }
@@ -301,9 +345,9 @@ insert($db, 'department', $departmentRows);
 insert($db, 'department_faculty', $departmentFaculty);
 runSqlFile($db, 'catalog.sql');
 foreach ($plans as $term => $plan) {
-    $status = [CURRENT => 'current', REGISTRATION => 'registration'][$term] ?? null;
-    insert($db, 'semester', [[...$plan['row'], $status]]);
-    insert($db, 'calendar_event', $plan['events'], '(semester_id, starts_on, ends_on, event_name)');
+    $status = [CURRENT => Term::CURRENT, REGISTRATION => Term::REGISTRATION][$term] ?? Term::PAST;
+    insert($db, 'semester', [[...array_values($plan['row']), $status]]);
+    insert($db, 'calendar_event', array_map('array_values', $plan['events']), '(semester_id, starts_on, ends_on, event_name)');
 }
 $demoEmails = array_column($logins, 1);
 $users = $logins = [];
@@ -312,17 +356,17 @@ $users = $logins = [];
 
 $courses = [];
 foreach ($db->query('SELECT * FROM course ORDER BY course_id') as $row) {
-    $number = (int) substr($row['course_id'], -4);
+    $number = (int) substr($row['course_id'], -COURSE_NUMBER_DIGITS);
     $courses[$row['course_id']] = [
         'name' => $row['course_name'],
         'credits' => (int) $row['course_credits'],
         'dept' => (int) $row['department_id'],
         'number' => $number,
-        'graduate' => $number >= 6000,
+        'graduate' => $number >= FIRST_GRADUATE_COURSE,
         'lab' => str_contains($row['course_name'], 'Lab'),
-        'seats' => match (true) { $number >= 6000 => 16, $number >= 5000 => 20, $number >= 4000 => 24, $number >= 3000 => 26, default => 28 },
+        'seats' => array_find(CLASS_SEATS, fn ($seats, $from) => $number >= $from),
         'since' => ADDED_LATER[$row['course_id']] ?? null,
-        'difficulty' => bell() * 0.12 + (preg_match('/^(MA|CP|CS|BS)/', $row['course_id']) && $number < 6000 ? 0.18 : 0),
+        'difficulty' => bell() * 0.12 + (preg_match('/^(MA|CP|CS|BS)/', $row['course_id']) && $number < FIRST_GRADUATE_COURSE ? 0.18 : 0),
         'prereqs' => [],
     ];
 }
@@ -330,7 +374,7 @@ foreach ($db->query('SELECT * FROM prerequite') as $row) {
     $courses[$row['course_id']]['prereqs'][] = $row['prereq_id'];
 }
 $group = PDO::FETCH_GROUP | PDO::FETCH_COLUMN;
-$majorInfo = $db->query('SELECT major_id, department_id, number_of_credits FROM major')->fetchAll(PDO::FETCH_UNIQUE);
+$majorInfo = $db->query('SELECT major_id, major_name, department_id, number_of_credits FROM major')->fetchAll(PDO::FETCH_UNIQUE);
 $majorCourses = $db->query('SELECT major_id, course_id FROM major_requirements ORDER BY 1, 2')->fetchAll($group);
 $minorCourses = $db->query('SELECT minor_id, course_id FROM minor_requirements ORDER BY 1, 2')->fetchAll($group);
 
@@ -357,7 +401,7 @@ $requirements = function (int $major, ?int $minor) use ($majorCourses, $minorCou
 // Electives. The ones no program requires take turns, so each fills up when it is offered.
 $required = array_fill_keys(array_merge(...$majorCourses, ...$minorCourses), true);
 $elective = fn (string $id): bool => !$courses[$id]['graduate'] && !$courses[$id]['lab']
-    && ($courses[$id]['number'] < 4900 || !isset($required[$id]));
+    && ($courses[$id]['number'] < FINAL_YEAR_COURSE || !isset($required[$id]));
 $electives = array_values(array_filter(array_keys($courses), $elective));
 $optional = array_values(array_filter($electives, fn ($id) => !isset($required[$id])));
 shuffle($optional);
@@ -381,17 +425,17 @@ $rooms = [
 // --------------------------------------------------------- ten years, term by term
 
 $students = [];
-$newStudent = function (string $term, bool $graduate) use (&$students, $addUser, $requirements, $majorInfo): void {
-    $year = (int) substr($term, 4);
+$newStudent = function (string $term, bool $graduate) use (&$students, $addUser, $requirements, $majorInfo, $minorCourses): void {
+    [, $year] = semester_parts($term);
     $major = pickWeighted($graduate ? GRADUATE_MAJORS : UNDERGRADUATE_MAJORS);
-    $minor = !$graduate && chance(25) ? mt_rand(1, 11) : null;
-    $age = $graduate ? mt_rand(22, 38) : (chance(85) ? 18 : mt_rand(19, 32));
-    $person = $addUser(5000001 + count($students), 'Student', $year - $age, $year - $age);
+    $minor = !$graduate && chance(HAS_MINOR) ? mt_rand(1, count($minorCourses)) : null;
+    $age = $graduate ? mt_rand(22, 38) : (chance(FRESH_FROM_SCHOOL) ? 18 : mt_rand(19, 32));
+    $person = $addUser(USER_ID_BASE[Role::STUDENT] + 1 + count($students), Role::STUDENT, $year - $age, $year - $age);
     $students[$person['id']] = [
         'graduate' => $graduate, 'major' => $major, 'minor' => $minor, 'dept' => $majorInfo[$major]['department_id'],
-        'partTime' => chance($graduate ? 40 : 13), 'ability' => bell() + ($graduate ? 0.7 : 0),
+        'partTime' => chance($graduate ? PART_TIME_GRADUATE : PART_TIME_UNDERGRADUATE), 'ability' => bell() + ($graduate ? 0.7 : 0),
         'required' => $requirements($major, $minor), 'needs' => (int) $majorInfo[$major]['number_of_credits'],
-        'start' => $term, 'majorSince' => $term, 'terms' => 0, 'status' => 'Active', 'statusDate' => null,
+        'start' => $term, 'majorSince' => $term, 'terms' => 0, 'status' => StudentStatus::ACTIVE, 'statusDate' => null,
         'best' => [], 'passed' => [], 'inProgress' => [], 'load' => 0, 'hold' => null, 'finishing' => false,
     ];
 };
@@ -408,16 +452,16 @@ foreach ($terms as $term) {
     $index = termIndex($term);
     if ($term === REGISTRATION) {
         // New students are admitted later; only current students register now
-    } elseif ($term[3] === 'F') {
-        for ($i = mt_rand(155, 170) + ($index - termIndex(FIRST_TERM)); $i > 0; $i--) {
+    } elseif (semester_parts($term)[0] === Season::FALL) {
+        for ($i = mt_rand(...NEW_UNDERGRADUATES) + ($index - termIndex(FIRST_TERM)); $i > 0; $i--) {
             $newStudent($term, false);
         }
-        for ($i = mt_rand(40, 46); $i > 0; $i--) {
+        for ($i = mt_rand(...NEW_GRADUATES); $i > 0; $i--) {
             $newStudent($term, true);
         }
     } else {
-        for ($i = mt_rand(18, 26); $i > 0; $i--) {
-            $newStudent($term, chance(35));
+        for ($i = mt_rand(...NEW_IN_SPRING); $i > 0; $i--) {
+            $newStudent($term, chance(GRADUATE_IN_SPRING));
         }
     }
 
@@ -428,15 +472,15 @@ foreach ($terms as $term) {
     }
 
     // What does everybody want to take?
-    $active = array_filter($students, fn ($s) => $s['status'] === 'Active' && !$s['finishing']
-        && ($term !== REGISTRATION || (!$s['hold'] && chance(88))));
+    $active = array_filter($students, fn ($s) => $s['status'] === StudentStatus::ACTIVE && !$s['finishing']
+        && ($term !== REGISTRATION || (!$s['hold'] && chance(REGISTERS_EARLY))));
     $wishes = [];
     $demand = [];
     foreach ($active as $studentId => $student) {
         $credits = creditsEarned($student, $courses, true);
         $left = coursesLeft($student);
-        $size = $student['graduate'] ? 3 : 4;
-        $target = $student['partTime'] ? mt_rand(1, 2) : (chance(12) ? $size - 1 : $size);
+        $size = $student['graduate'] ? 3 : MAX_CLASSES;
+        $target = $student['partTime'] ? mt_rand(1, 2) : (chance(TAKES_ONE_CLASS_LESS) ? $size - 1 : $size);
         // Nobody takes more than they need for the degree
         $target = min($target, max(count($left), (int) ceil(($student['needs'] - $credits) / $size)));
         $wish = [];
@@ -518,13 +562,13 @@ foreach ($terms as $term) {
             $team[$professorId]['taught'][$courseId] = ($team[$professorId]['taught'][$courseId] ?? 0) + 1;
 
             $byCourse[$courseId][] = $crn;
-            $offered[$crn] = ['slot' => $slots[$slotId], 'enrolled' => 0, 'graded' => $team[$professorId]['demo'] ? $load[$professorId] === 1 : chance(75)];
+            $offered[$crn] = ['slot' => $slots[$slotId], 'enrolled' => 0, 'graded' => $team[$professorId]['demo'] ? $load[$professorId] === 1 : chance(ALREADY_GRADED)];
             $sections[$crn] = [
                 $crn, $course['name'], (string) count($byCourse[$courseId]), $professorId,
-                $kind === 'Lab' ? 1 : 2, $room, $term, $slotId, $course['seats'],
+                $kind === 'Lab' ? Building::LAB : Building::LECTURE, $room, $term, $slotId, $course['seats'],
             ];
             $facultyHistory[] = [$professorId, $crn, $term, $courseId];
-            $crn += 5;
+            $crn += CRN_STEP;
         }
         if ($term === CURRENT) {
             $currentLoad += $load;
@@ -569,11 +613,11 @@ foreach ($terms as $term) {
                     $student['inProgress'][$courseId] = true;
                     $student['passed'][$courseId] = true;
                 }
-            } elseif ($grade !== 'W') {
-                if (!isset($student['best'][$courseId]) || POINTS[$grade] > POINTS[$student['best'][$courseId]]) {
+            } elseif ($grade !== WITHDRAWN) {
+                if (!isset($student['best'][$courseId]) || GRADE_POINTS[$grade] > GRADE_POINTS[$student['best'][$courseId]]) {
                     $student['best'][$courseId] = $grade;
                 }
-                if (POINTS[$grade] >= POINTS['C']) {
+                if (GRADE_POINTS[$grade] >= GRADE_POINTS[PASSING_GRADE]) {
                     $student['passed'][$courseId] = true;
                 }
             }
@@ -592,7 +636,7 @@ foreach ($terms as $term) {
     }
 
     // Who graduates, leaves, changes major or gets a hold?
-    $ended = $plans[$term]['row'][4];
+    $ended = $plans[$term]['row']['semester_end_time'];
     foreach (array_keys($active) as $studentId) {
         $student = &$students[$studentId];
         $gpa = gradePointAverage($student, $courses);
@@ -600,21 +644,21 @@ foreach ($terms as $term) {
         if ($term === CURRENT) {
             // Grades are not final yet, so nobody has graduated
             $student['finishing'] = $done;
-            if (!$done && ($gpa < 2.0 || chance(4))) {
-                $opened = date_create($plans[CURRENT]['row'][3])->modify('+' . mt_rand(20, 90) . ' days')->format('n/j/Y');
-                $student['hold'] = [$gpa < 2.0 ? 1 : pickWeighted([2 => 1, 3 => 5]), $opened];
+            if (!$done && ($gpa < GOOD_STANDING || chance(GETS_A_HOLD))) {
+                $opened = date_create($plans[CURRENT]['row']['semester_start_time'])->modify('+' . mt_rand(20, 90) . ' days')->format(DISPLAY_DATE);
+                $student['hold'] = [$gpa < GOOD_STANDING ? ACADEMIC_HOLD : pickWeighted([DISCIPLINARY_HOLD => 1, FINANCIAL_HOLD => 5]), $opened];
             }
         } elseif ($done) {
-            [$student['status'], $student['statusDate']] = ['Graduated', $ended];
+            [$student['status'], $student['statusDate']] = [StudentStatus::GRADUATED, $ended];
         } elseif (chance(match (true) {
-            $student['terms'] >= 14 => 60,
-            $gpa < 2.0 && $student['terms'] > 1 => 35,
+            $student['terms'] >= MAX_SEMESTERS => 60,
+            $gpa < GOOD_STANDING && $student['terms'] > 1 => 35,
             $student['graduate'] => 3,
             $student['terms'] <= 2 => 6,
             default => 2.5,
         })) {
-            [$student['status'], $student['statusDate']] = ['Left', $ended];
-        } elseif (!$student['graduate'] && $student['terms'] <= 4 && chance(4)) {
+            [$student['status'], $student['statusDate']] = [StudentStatus::LEFT, $ended];
+        } elseif (!$student['graduate'] && $student['terms'] <= 4 && chance(CHANGES_MAJOR)) {
             $student['major'] = pickWeighted(UNDERGRADUATE_MAJORS);
             $student['majorSince'] = $term;
             $student['dept'] = $majorInfo[$student['major']]['department_id'];
@@ -643,41 +687,41 @@ $pickDemo = function (string $email, callable $test) use (&$students, &$logins, 
     }
     throw new RuntimeException("No student fits the demo account $email.");
 };
-$studying = fn ($s) => $s['status'] === 'Active' && !$s['graduate'] && !$s['partTime'] && $s['load'] >= 12;
-$demoStudent = $pickDemo('student', fn ($s, $gpa, $credits) => $studying($s) && $s['major'] === 7 && $s['minor']
+$studying = fn ($s) => $s['status'] === StudentStatus::ACTIVE && !$s['graduate'] && !$s['partTime'] && $s['load'] >= FULL_LOAD_CREDITS;
+$demoStudent = $pickDemo('student', fn ($s, $gpa, $credits) => $studying($s) && $s['major'] === COMPUTER_SCIENCE_BS && $s['minor']
     && !$s['hold'] && !$s['finishing'] && $gpa >= 3.1 && $credits >= 48 && $credits <= 80);
 $pickDemo('senior', fn ($s, $gpa) => $s['finishing'] && !$s['graduate'] && !$s['partTime'] && $s['load'] >= 8 && $gpa >= 3.2);
-$pickDemo('struggling', fn ($s, $gpa, $credits) => $studying($s) && $s['hold'] && $s['hold'][0] === 1 && $gpa >= 1.5
-    && $credits >= 24 && in_array('F', $s['best'], true));
+$pickDemo('struggling', fn ($s, $gpa, $credits) => $studying($s) && $s['hold'] && $s['hold'][0] === ACADEMIC_HOLD && $gpa >= 1.5
+    && $credits >= 24 && in_array(FAILING_GRADE, $s['best'], true));
 $pickDemo('freshman', fn ($s) => $studying($s) && $s['terms'] === 1 && !$s['hold']);
-$pickDemo('graduate', fn ($s, $gpa) => $s['graduate'] && $s['status'] === 'Active' && !$s['partTime'] && $s['terms'] >= 3 && !$s['hold'] && $gpa >= 3.3);
-$pickDemo('alumni', fn ($s, $gpa) => !$s['graduate'] && $s['status'] === 'Graduated' && $gpa >= 3.4);
+$pickDemo('graduate', fn ($s, $gpa) => $s['graduate'] && $s['status'] === StudentStatus::ACTIVE && !$s['partTime'] && $s['terms'] >= 3 && !$s['hold'] && $gpa >= 3.3);
+$pickDemo('alumni', fn ($s, $gpa) => !$s['graduate'] && $s['status'] === StudentStatus::GRADUATED && $gpa >= 3.4);
 // Leave the demo student's next schedule empty, ready to register.
 $enrollments = array_values(array_filter($enrollments, fn ($e) => $e[0] !== $demoStudent || $e[2] !== REGISTRATION));
 
 // ------------------------------------------------------- student records
 
 $rows = [];
-$when = fn (string $term): string => $plans[$term]['row'][3];
+$when = fn (string $term): string => $plans[$term]['row']['semester_start_time'];
 $weeks = [];
-for ($week = 0; $week < 16; $week++) {
+for ($week = 0; $week < WEEKS_OF_CLASSES; $week++) {
     $monday = semester_start(CURRENT)->modify("+$week weeks");
-    if ($week !== 13) {   // Thanksgiving
-        $weeks[] = [$monday->format('m/d/Y'), $monday->modify('+1 day')->format('m/d/Y')];
+    if ($week !== THANKSGIVING_WEEK) {
+        $weeks[] = [$monday->format(ATTENDANCE_DATE), $monday->modify('+1 day')->format(ATTENDANCE_DATE)];
     }
 }
 $slotDays = array_column(array_map(fn ($s) => [$s[0], $slots[$s[7]]['days'][0] === 'T' ? 1 : 0], $sections), 1, 0);
 
 foreach ($students as $studentId => $s) {
-    $status = $s['partTime'] ? 'Part-Time' : 'Full-Time';
-    $prefix = $s['partTime'] ? 'part_time' : 'full_time';
-    $rows['student'][] = [$studentId, $s['graduate'] ? 'Graduate' : 'Undergraduate', $s['status'], $s['statusDate']];
+    $status = $s['partTime'] ? Load::PART_TIME : Load::FULL_TIME;
+    $prefix = Load::TABLE_PREFIX[$status];
+    $rows['student'][] = [$studentId, $s['graduate'] ? Level::GRADUATE : Level::UNDERGRADUATE, $s['status'], $s['statusDate']];
     if ($s['graduate']) {
-        $program = in_array($s['major'], [19, 20], true) ? 'Ph.D.' : 'Master';
+        $program = str_contains($majorInfo[$s['major']]['major_name'], DOCTORATE) ? DOCTORATE : MASTER;
         $rows['graduate_student'][] = [$studentId, $status, $s['dept']];
         $rows["{$prefix}_graduate_student"][] = [$studentId, $s['load'], $program, intdiv(max(0, $s['terms'] - 1), 2) + 1];
     } else {
-        $yearName = ['Freshman', 'Sophomore', 'Junior', 'Senior'][min(3, intdiv($credits[$studentId], 30))];
+        $yearName = YEAR_NAMES[min(count(YEAR_NAMES) - 1, intdiv($credits[$studentId], CREDITS_PER_YEAR))];
         $rows['undergraduate_student'][] = [$studentId, $yearName, $s['dept'], $status];
         $rows["{$prefix}_undergraduate_student"][] = [$studentId, $s['load']];
     }
@@ -685,24 +729,24 @@ foreach ($students as $studentId => $s) {
     if ($s['minor'] !== null) {
         $rows['student_minor'][] = [$s['minor'], $studentId, $when($s['start'])];
     }
-    if ($s['status'] !== 'Active') {
+    if ($s['status'] !== StudentStatus::ACTIVE) {
         continue;
     }
     $advisors = array_filter($professors[$s['dept']], fn ($p) => $p['from'] <= termIndex($s['majorSince']) && !$p['partTime']);
-    $rows['advisor'][] = [$studentId === $demoStudent ? array_key_first($professors[6]) : array_rand($advisors), $studentId, $when($s['majorSince'])];
+    $rows['advisor'][] = [$studentId === $demoStudent ? array_key_first($professors[COMPUTER_SCIENCE]) : array_rand($advisors), $studentId, $when($s['majorSince'])];
     if ($s['hold']) {
         $rows['student_hold'][] = [$studentId, ...$s['hold']];
     }
     foreach ($s['classes'] ?? [] as $class) {
         $present = max(60, min(98, 88 + (int) ($s['ability'] * 7)));
         foreach ($weeks as $days) {
-            $attendance[] = [$studentId, $class, chance($present) ? 'Present' : 'Absent', $days[$slotDays[$class]]];
+            $attendance[] = [$studentId, $class, chance($present) ? Attendance::PRESENT : Attendance::ABSENT, $days[$slotDays[$class]]];
         }
     }
 }
 foreach ($professors as $team) {
     foreach ($team as $professor) {
-        $rows[$professor['partTime'] ? 'part_time_faculty' : 'full_time_faculty'][] = [$professor['id'], $currentLoad[$professor['id']] ?? 0];
+        $rows[Load::TABLE_PREFIX[$professor['partTime'] ? Load::PART_TIME : Load::FULL_TIME] . '_faculty'][] = [$professor['id'], $currentLoad[$professor['id']] ?? 0];
     }
 }
 

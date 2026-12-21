@@ -1,7 +1,5 @@
 <?php
 require __DIR__ . '/../auth.php';
-require_role('Student');
-
-$back = ['Go Back to View Schedule' => 'add_course_student.php'];
-
+require_role(Role::STUDENT);
+$back = BackTo::STUDENT_SCHEDULE;
 require __DIR__ . '/../pages/class_info.php';

@@ -1,109 +1,21 @@
 <?php
 require __DIR__ . '/../auth.php';
-require_role('Admin');
- 
+require_role(Role::ADMIN);
+$crn = input_id('crn');
+$problems = input('faculty_id') === ''
+    ? null
+    : update_class($db, $crn, input_id('faculty_id'), input('time_slot_id'), input('room'), input('seats'));
+$class = find_class($db, $crn) ?? deny(Http::NOT_FOUND, 'This class does not exist.');
+$enrolled = $class['available_seats'] - seats_left($db, $crn, $class['available_seats']);
 
-$crn = $_POST['crn'] ?? 0;
-$problems = null;
-if (isset($_POST['faculty_id'])) {
-    $problems = update_class($db, $crn, $_POST['faculty_id'], $_POST['time_slot_id'] ?? '', $_POST['room'] ?? '', $_POST['seats'] ?? 0);
-}
-
-//The below query is used to get all details from class section
-$class = db_run($db, 'select class_section.*, first_name, last_name, ts_day.day_id, period_start, period_end from class_section
-inner join user on user.user_id = class_section.faculty_id
-inner join time_slot on time_slot.time_slot_id = class_section.time_slot_id
-inner join ts_day on ts_day.time_slot_day = time_slot.day_id
-inner join period on period.period_id = time_slot.period_id
-where crn = ?;', [$crn])->fetch(PDO::FETCH_ASSOC);
-if (!$class) {
-    deny(404, 'This class does not exist.');
-}
-[
-    'course_name' => $course_name, 'faculty_id' => $faculty_id, 'first_name' => $first_name, 'last_name' => $last_name,
-    'time_slot_id' => $time_slot_id, 'day_id' => $day_id, 'period_start' => $period_start, 'period_end' => $period_end,
-    'room_id' => $room_id, 'available_seats' => $available_seats,
-] = $class;
-
-page_start('Edit Student Info', ['alerts']);
-?>
-        <span class="m-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Update Class for <?php echo e($course_name); ?></span> <?php
-            //Get all faculty
-            $query_faculty = 'select distinct user.user_id, user.first_name, user.last_name, department.department_name, user.date_of_birth, user.address, user.city, user.state, user.zip  from user
-            inner join faculty on faculty.faculty_id = user.user_id
-            inner join department_faculty on department_faculty.faculty_id = faculty.faculty_id
-            inner join department on department.department_id = department_faculty.department_id
-            where faculty.faculty_id != ? and user_type = "Faculty" and f_rank != "Chair";';
-            $faculty_statement = $db->prepare($query_faculty);
-            $faculty_statement->execute([$faculty_id]);
-            $facultys = $faculty_statement->fetchAll();
-            $faculty_statement->closeCursor();
-            ?> <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
-            <!-- Passing Hidden Inputs -->
-            <input type="hidden" name="crn" value="<?= e($crn); ?>" />
-            <!-- Faculty drop down -->
-            <h2 class="mx-8 mt-5 text-white">Change Professor:</h2>
-            <div class="mx-8 relative inline-block w-100 text-gray-700">
-                <select required id="select" name="faculty_id" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="<?php echo e($faculty_id) ?>"> <?php echo e($first_name . " " . $last_name . " (Current Professor)"); ?> </option> <?php foreach ($facultys as $faculty) : ?> <option value="<?= e($faculty['user_id']);?>"><?= e($faculty['first_name'] . " " . $faculty['last_name']. " (Department: " . $faculty['department_name'].")");?></option> <?php endforeach; ?>
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" fill-rule="evenodd"></path>
-                    </svg>
-                </div>
-            </div>
-            <!-- Select time_slot --> <?php 
-            $query_ts = 'select * from time_slot
-            inner join ts_day on time_slot.day_id = ts_day.time_slot_day
-            inner join day on ts_day.day_id = day.day_id
-            inner join period on period.period_id = time_slot.period_id
-            where time_slot_id != ? order by ts_day.day_id ;';
-            $ts_statement = $db->prepare($query_ts);
-            $ts_statement->execute([$time_slot_id]);
-            $tss = $ts_statement->fetchAll();
-            $ts_statement->closeCursor();
-            ?> <h2 class="mx-8 mt-5 text-white">Change Time/Day:</h2>
-            <div class="mx-8 relative inline-block w-100 text-gray-700">
-                <select required id="select" name="time_slot_id" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="<?php echo e($time_slot_id) ?>"> <?php echo e($day_id." ".$period_start."-".$period_end . " (Current Time/Day)"); ?> </option> <?php foreach ($tss as $ts) : ?> <option value="<?= e($ts['time_slot_id']);?>"><?= e($ts['day_id'] . "  " . $ts['period_start']."-". $ts['period_end']);?></option> <?php endforeach; ?>
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" fill-rule="evenodd"></path>
-                    </svg>
-                </div>
-            </div>
-            <!-- Select room/building -->
-            <h2 class="mx-8 mt-5 text-white">Change Building/Room:</h2> <?php
-                    $query_build = 'select * from building
-                    inner join room on room.building_id = building.building_id
-                    where building.building_id = 1 or building.building_id = 2;';
-                    $build_statement = $db->prepare($query_build);
-                    $build_statement->execute();
-                    $builds = $build_statement->fetchAll();
-                    $build_statement->closeCursor();
-                    ?> <div class="mx-8 relative inline-block w-100 text-gray-700">
-                <select required id="select" name="room" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="<?php echo e($room_id) ?>"><?php echo e($room_id ." (Current Building/Room)") ?> </option> <?php foreach ($builds as $build) : ?> <option value="<?= e($build['room_id']);?>"><?= e($build['building_used'] . "  " . $build['room_number']) ?></option> <?php endforeach; ?>
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" fill-rule="evenodd"></path>
-                    </svg>
-                </div>
-            </div>
-            <!-- Select seat amount -->
-            <h2 class="mx-8 mt-5 text-white">Change Class Size (<?= $available_seats - seats_left($db, $crn, $available_seats) ?> enrolled):</h2>
-            <input type="number" value="<?php echo e($available_seats) ?>" name="seats" class=" mx-8 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-30 p-2.5" min="1" max="30" required>
-            <!-- Submit Button -->
-            <input class=" mx-8 block mt-5" type="submit" value="Update"></p>
-        </form>
-        <?php if ($problems) : foreach ($problems as $problem) : ?>
-        <h2 class="mx-8 mt-5 text-white"><?= e($problem) ?></h2>
-        <?php endforeach; ?>
-        <h2 class="mx-8 mt-5 text-white"><span class="text-red-500">Class was not updated!</span></h2>
-        <?php elseif ($problems === []) : ?>
-        <h2 class="mx-8 mt-5 text-white"><span class="text-green-500">Class Updated!</span></h2>
-        <?php endif; ?>
-<?php page_end(['Go Back to View Master Schedule' => 'home_master_schedule.php']);
+page_start('Update Class');
+heading("Update Class for {$class['course_name']}");
+form_start(['crn' => $crn]);
+// The current value comes first, so it is what the form shows
+select_field('faculty_id', 'Change Professor:', [$class['faculty_id'] => full_name($class) . ' (Current Professor)'] + professor_options($db));
+select_field('time_slot_id', 'Change Time/Day:', [$class['time_slot_id'] => time_slot_label($class) . ' (Current Time/Day)'] + time_slot_options(time_slots($db)));
+select_field('room', 'Change Building/Room:', [$class['room_id'] => "{$class['room_id']} (Current Building/Room)"] + classroom_options($db));
+input_field('seats', "Change Class Size ($enrolled enrolled):", ['type' => 'number', 'value' => $class['available_seats'], 'min' => 1, 'max' => MAX_CLASS_SEATS]);
+form_end('Update');
+form_result($problems, 'Class Updated!', 'Class was not updated!');
+page_end(BackTo::MASTER_SCHEDULE);

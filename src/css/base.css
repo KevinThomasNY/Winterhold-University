@@ -23,6 +23,10 @@ of changing each individual item
   --clr-background-accent-light: #424556;
   --clr-card-design: #72778f;
   --clr-main-p-font: #cdced1;
+  --clr-primary: #1e3a8a;
+  --clr-link: #2563eb;
+  --clr-link-green: #16a34a;
+  --clr-link-red: #dc2626;
   --transition: all 0.3s ease-in-out;
   --border-radius: 8px;
 }
@@ -189,10 +193,6 @@ a {
 .services .heading h1 {
   font-size: clamp(2rem, 2.5vw, 3rem);
   margin-bottom: 0.5em;
-}
-.registerSer {
-  background-color: var(--clr-red-accent);
-  padding: 0.3em;
 }
 /* Services Section 3 Cards */
 .cards {

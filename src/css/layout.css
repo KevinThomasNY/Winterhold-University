@@ -18,6 +18,57 @@
   display: none;
 }
 
+/* Buttons and links made by src/PHP/components.php */
+.submit-button {
+  background-color: var(--clr-red-accent);
+  padding: 0.5em 1.5em;
+  border: 0;
+  font-size: clamp(1rem, 2.5vw, 1.3rem);
+  color: var(--clr-white);
+  cursor: pointer;
+  border-radius: var(--border-radius);
+}
+
+.btn {
+  padding: 5px 15px;
+  color: var(--clr-white);
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background-color: var(--clr-primary);
+}
+
+.btn-danger {
+  background-color: var(--clr-red-accent);
+}
+
+.btn-neutral {
+  background-color: var(--clr-card-design);
+}
+
+.link,
+.link-green,
+.link-red {
+  color: var(--clr-link);
+  cursor: pointer;
+}
+
+.link-green {
+  color: var(--clr-link-green);
+}
+
+.link-red {
+  color: var(--clr-link-red);
+}
+
+.link:hover,
+.link-green:hover,
+.link-red:hover {
+  text-decoration: underline;
+}
+
 .error {
   color: var(--clr-red-accent);
 }

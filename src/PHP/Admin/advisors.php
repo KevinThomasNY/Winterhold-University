@@ -1,114 +1,23 @@
 <?php
 require __DIR__ . '/../auth.php';
-require_role('Admin');
- 
+require_role(Role::ADMIN);
+$advisors = db_all($db, 'select advisor.faculty_id, first_name, last_name, department_name, count(*) as number_of_students from advisor
+    inner join department_faculty on department_faculty.faculty_id = advisor.faculty_id
+    inner join department on department.department_id = department_faculty.department_id
+    inner join user on user.user_id = advisor.faculty_id
+    where department_name = coalesce(?, department_name)
+    group by advisor.faculty_id, first_name, last_name, department_name
+    order by department_name', [chosen_department()]);
 
-// $query_courses = 'select Distinct advisor.faculty_id, user.first_name, user.last_name, department.department_name, count(*) as number_of_students from advisor inner join department_faculty on
-// department_faculty.faculty_id = advisor.faculty_id
-// inner join department on department.department_id = department_faculty.department_id
-// inner join user on user.user_id = advisor.faculty_id
-// group by advisor.faculty_id
-// order by department_name;';
-$query_courses = 'select Distinct advisor.faculty_id, user.first_name, user.last_name, department.department_name, count(*) as number_of_students from advisor inner join department_faculty on
-department_faculty.faculty_id = advisor.faculty_id
-inner join department on department.department_id = department_faculty.department_id
-inner join user on user.user_id = advisor.faculty_id
-group by advisor.faculty_id,  user.first_name, user.last_name, department.department_name
-order by department_name;';
-$courses_statement = $db->prepare($query_courses);
-$courses_statement->execute();
-$courses = $courses_statement->fetchAll();
-$courses_statement->closeCursor();
-
-page_start('Advisors', ['form']);
-?>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
-            <!-- add a select box containing options -->
-            <!-- for SELECT query -->
-            <h2 class="text-white">Select Department:</h2>
-            <div class="relative inline-block w-100 text-gray-700">
-                <select id="select" name="department_name" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <?php department_options($db); ?>
-
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" fill-rule="evenodd"></path>
-                    </svg>
-                </div>
-            </div>
-            <input class="block cursor-pointer rounded-lg mt-5 text-lg text-white bg-[#f8646c] px-9 py-2.5" type="submit" value="Submit"></p>
-        </form>
-        <script type="text/javascript">
-            document.getElementById('select').value = <?php echo js($_POST['department_name'] ?? null);?>;
-        </script> <?php
-                if(isset($_POST['department_name']) ){
-                    $dep_name = $_POST['department_name'];
-
-                    if($dep_name == "'All Departments'"){
-                        $query_courses = 'select Distinct advisor.faculty_id, user.first_name, user.last_name, department.department_name, count(*) as number_of_students from advisor inner join department_faculty on
-                        department_faculty.faculty_id = advisor.faculty_id
-                        inner join department on department.department_id = department_faculty.department_id
-                        inner join user on user.user_id = advisor.faculty_id
-                        group by advisor.faculty_id,  user.first_name, user.last_name, department.department_name
-                        order by department_name;';
-                        $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute();
-                        $courses = $courses_statement->fetchAll();
-                        $courses_statement->closeCursor();
-                    }
-                    else 
-                    {
-                        $query_courses = 'select Distinct advisor.faculty_id, user.first_name, user.last_name, department.department_name, count(*) as number_of_students from advisor inner join department_faculty on
-                        department_faculty.faculty_id = advisor.faculty_id
-                        inner join department on department.department_id = department_faculty.department_id
-                        inner join user on user.user_id = advisor.faculty_id
-                        where department.department_name = ? 
-                        group by advisor.faculty_id,  user.first_name, user.last_name, department.department_name
-                        order by department_name;';
-                        $courses_statement = $db->prepare($query_courses);
-                        $courses_statement->execute([trim($dep_name, "'")]);
-                        $courses = $courses_statement->fetchAll();
-                        $courses_statement->closeCursor();
-                    }
-                }
-            
-                ?> <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Advisors</span>
-        <div class="mx-8 flex flex-col">
-            <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
-                <div class="inline-block py-2 min-w-full sm:px-6 lg:px-8">
-                    <div class="overflow-hidden shadow-md sm:rounded-lg">
-                        <table class="min-w-full">
-                            <thead class="bg-gray-50 dark:bg-gray-700">
-                                <tr>
-                                    <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> Faculty ID </th>
-                                    <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> First Name </th>
-                                    <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> Last Name </th>
-                                    <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> Department Name </th>
-                                    <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> Number of Students </th>
-                                    <th scope="col" class="py-3 px-6 text-xs font-medium tracking-wider text-left text-gray-700 uppercase dark:text-gray-400"> View Students </th>
-                                </tr>
-                            </thead>
-                            <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['faculty_id']); ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['first_name']); ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['last_name']); ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['department_name']); ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['number_of_students']); ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap">
-                                        <form action="advisor_students.php" method="post"><?= csrf_field() ?>
-                                            <input type="hidden" name="user_id" value="<?php echo e($course['faculty_id']) ?>" />
-                                            <input type="hidden" name="first_name" value="<?php echo e($course['first_name']) ?>" />
-                                            <input type="hidden" name="last_name" value="<?php echo e($course['last_name']) ?>" />
-                                            <input type="hidden" name="department_name" value="<?php echo e($course['department_name']) ?>" />
-                                            <input type="hidden" name="number_of_students" value="<?php echo e($course['number_of_students']) ?>" />
-                                            <input type="submit" name="whatever" value="View Students" id="hyperlink-style-button" />
-                                        </form>
-                                    </td>
-                                </tr><?php endforeach; ?> </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-<?php page_end();
+page_start('Advisors');
+department_filter($db);
+heading('Advisors');
+data_table([
+    'Faculty ID' => 'faculty_id',
+    'First Name' => 'first_name',
+    'Last Name' => 'last_name',
+    'Department Name' => 'department_name',
+    'Number of Students' => 'number_of_students',
+    'View Students' => fn ($advisor) => post_button('View Students', 'advisor_students.php', ['user_id' => $advisor['faculty_id']]),
+], $advisors);
+page_end();

@@ -1,8 +1,6 @@
 <?php
 require __DIR__ . '/../auth.php';
-require_role('Student');
-
-$student_id = $_SESSION['sess_user_id'];
+require_role(Role::STUDENT);
+$student_id = signed_in('user_id');
 $back = [];
-
 require __DIR__ . '/../pages/view_transcript.php';

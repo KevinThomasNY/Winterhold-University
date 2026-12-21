@@ -1,7 +1,5 @@
 <?php
 require __DIR__ . '/../auth.php';
-require_role('Admin');
+require_role(Role::ADMIN);
 require_post();
-
-$problems = register_student($db, $_POST['student_id'] ?? 0, $_POST['crn'] ?? 0);
-show_result($problems, 'Class Added to Students Schedule Successfully...', 'view_students.php');
+show_result(register_student($db, input_id('student_id'), input_id('crn')), 'Class Added to Students Schedule Successfully...', 'view_students.php');

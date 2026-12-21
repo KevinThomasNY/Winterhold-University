@@ -1,136 +1,41 @@
 <?php
 require __DIR__ . '/../auth.php';
-require_role('Admin');
-
-$problems = null;
-if (isset($_POST['time_slot_id'])) {
-    $problems = add_class($db, $_POST['course_name'], $_POST['faculty_id'], $_POST['time_slot_id'], $_POST['room'] ?? '', $_POST['seats'] ?? 0);
-}
+require_role(Role::ADMIN);
+// Two steps: the course and professor first, then one of the times that professor has left.
+$course_name = input('course_name');
+$faculty_id = input_id('faculty_id');
+$problems = input('time_slot_id') === ''
+    ? null
+    : add_class($db, $course_name, $faculty_id, input('time_slot_id'), input('room'), input('seats'));
+$courses = array_map(fn ($course) => "{$course['course_name']} (Course# {$course['course_id']})", array_column(db_all($db, 'select * from course order by course_id'), null, 'course_name'));
 
 page_start('Add Class');
-?>
-        <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Add Class</span>
-        <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
-            
-            <?php
-            // Get Course Name
-            $query_course = 'select * from course';
-            $course_statement = $db->prepare($query_course);
-            $course_statement->execute();
-            $courses = $course_statement->fetchAll();
-            $course_statement->closeCursor();
-            ?>
-            <h2 class="text-white">Select Course:</h2>
-            <div class="relative inline-block w-100 text-gray-700">
-                <select required id="select" name="course_name" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option disabled selected value> -- select a Course -- </option>
-                    <?php foreach ($courses as $course) : ?>
-                        <option value="<?= e($course['course_name']);?>"><?= e($course['course_name'] . " (Course# " . $course['course_id'].")");?></option>
-                    <?php endforeach; ?>
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" fill-rule="evenodd"></path>
-                    </svg>
-                </div>
-            </div>
-            <?php
-            // Get Course Name
-            $query_faculty = 'select distinct user.user_id, user.first_name, user.last_name, department.department_name, user.date_of_birth, user.address, user.city, user.state, user.zip  from user
-            inner join faculty on faculty.faculty_id = user.user_id
-            inner join department_faculty on department_faculty.faculty_id = faculty.faculty_id
-            inner join department on department.department_id = department_faculty.department_id
-            where user_type = "Faculty" and f_rank != "Chair";';
-            $faculty_statement = $db->prepare($query_faculty);
-            $faculty_statement->execute();
-            $facultys = $faculty_statement->fetchAll();
-            $faculty_statement->closeCursor();
-            ?>
-            <h2 class="mt-3 text-white">Select Professor:</h2>
-            <div class="relative inline-block w-100 text-gray-700">
-                <select required id="select" name="faculty_id" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option disabled selected value> -- select a Professor -- </option>
-                    <?php foreach ($facultys as $faculty) : ?>
-                        <option value="<?= e($faculty['user_id']);?>"><?= e($faculty['first_name'] . " " . $faculty['last_name']. " (Department: " . $faculty['department_name'].")");?></option>
-                    <?php endforeach; ?>
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" fill-rule="evenodd"></path>
-                    </svg>
-                </div>
-            </div>
-            <input class="block mt-5" type="submit" value="Submit"></p>
-        </form>
-       <?php if(isset($_POST['course_name'])){
-           $course_name =  $_POST['course_name'];
-           $faculty_id = $_POST['faculty_id'];
-           echo e("Course selected: " . $course_name);
-           echo "<br>";
-           $teaching = scheduled_classes($db, 'faculty_id', $faculty_id);
-           $limit = teaching_limit($db, $faculty_id);
-           echo e("This Professor is teaching " . count($teaching) . " of $limit classes in " . term_label(term($db, 'registration')));
-           echo "<br>";
-           if (count($teaching) >= $limit) {
-               echo "This Professor's schedule is currently full. Select another professor.";
-           } else {
-               echo "Below are the available times for this professor";
-               $tss = $db->query('select time_slot.time_slot_id, ts_day.day_id, period.period_start, period.period_end from time_slot
-                inner join ts_day on time_slot.day_id = ts_day.time_slot_day
-                inner join period on period.period_id = time_slot.period_id
-                order by ts_day.day_id, time_slot.period_id;')->fetchAll();
-               $tss = array_filter($tss, fn ($ts) => !clashing_class($db, $ts['time_slot_id'], $teaching));
-           ?>
-            <form class="m-8" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>"><?= csrf_field() ?>
-            <input type="hidden" name="faculty_id" value="<?= e($faculty_id); ?>" />
-            <input type="hidden" name="course_name" value="<?= e($course_name); ?>" />
-            <h2 class="text-white">Available Time Slots for selected professor:</h2>
-            <div class="relative inline-block w-100 text-gray-700">
-                <select required id="select" name="time_slot_id" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option disabled selected value> -- select  Day & Time -- </option>
-                    <?php foreach ($tss as $ts) : ?>
-                        <option value="<?= e($ts['time_slot_id']);?>"><?= e($ts['day_id'] . "  " . $ts['period_start']."-". $ts['period_end']);?></option>
-                    <?php endforeach; ?>
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" fill-rule="evenodd"></path>
-                    </svg>
-                </div>
-            </div>
-            <h2 class="text-white">Select Building & Room:</h2>
-            <?php
-                $query_build = 'select * from building
-                inner join room on room.building_id = building.building_id
-                where building.building_id = 1 or building.building_id = 2;';
-                $build_statement = $db->prepare($query_build);
-                $build_statement->execute();
-                $builds = $build_statement->fetchAll();
-                $build_statement->closeCursor();
-                ?>
-            <div class="relative inline-block w-100 text-gray-700">
-                <select required id="select" name="room" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option disabled selected value> -- select  Buiding & Room -- </option>
-                    <?php foreach ($builds as $build) : ?>
-                        <option value="<?= e($build['room_id']);?>"><?= e($build['building_used'] . "  " . $build['room_number']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                    <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" fill-rule="evenodd"></path>
-                    </svg>
-                </div>
-            </div>
-            <h2 class="mt-3 text-white">Enter Seats Available:</h2>
-            <input type="number" name="seats" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-30 p-2.5" min="1" max="30" required>
-            <input class="block mt-5" type="submit" value="Submit"></p>
-        </form>
-      <?php  } } ?>
-        <?php if ($problems) : foreach ($problems as $problem) : ?>
-        <h2 class="mx-8 mt-5 text-white"><?= e($problem) ?></h2>
-        <?php endforeach; ?>
-        <h2 class="mx-8 mt-5 text-white"><span class="text-red-500">Class was not added!</span></h2>
-        <?php elseif ($problems === []) : ?>
-        <h2 class="mx-8 mt-5 text-white"><span class="text-green-500">Class Added!</span></h2>
-        <?php endif; ?>
-<?php page_end(['Go Back to View Master Schedule' => 'home_master_schedule.php']);
+heading('Add Class');
+form_start();
+select_field('course_name', 'Select Course:', $courses, null, '-- select a Course --');
+select_field('faculty_id', 'Select Professor:', professor_options($db), null, '-- select a Professor --');
+form_end();
+
+if ($course_name !== '') {
+    $teaching = scheduled_classes($db, 'faculty_id', $faculty_id);
+    $limit = teaching_limit($db, $faculty_id);
+    $full = count($teaching) >= $limit;
+    ?>
+        <p class="mx-8 text-white">
+            <?= e("Course selected: $course_name") ?><br>
+            <?= e('This Professor is teaching ' . count($teaching) . " of $limit classes in " . term_label(term($db, Term::REGISTRATION))) ?><br>
+            <?= $full ? "This Professor's schedule is currently full. Select another professor." : 'Below are the available times for this professor' ?>
+
+        </p>
+    <?php
+    if (!$full) {
+        $free = array_filter(time_slots($db), fn ($slot) => !clashing_class($db, $slot['time_slot_id'], $teaching));
+        form_start(['faculty_id' => $faculty_id, 'course_name' => $course_name]);
+        select_field('time_slot_id', 'Available Time Slots for selected professor:', time_slot_options($free), null, '-- select Day & Time --');
+        select_field('room', 'Select Building & Room:', classroom_options($db), null, '-- select Building & Room --');
+        input_field('seats', 'Enter Seats Available:', ['type' => 'number', 'min' => 1, 'max' => MAX_CLASS_SEATS]);
+        form_end();
+    }
+}
+form_result($problems, 'Class Added!', 'Class was not added!');
+page_end(BackTo::MASTER_SCHEDULE);
