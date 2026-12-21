@@ -27,12 +27,25 @@ Log in with any of these accounts. The password is `DEMO_PASSWORD` in your `.env
 
 | Role | Email |
 |---|---|
-| Student | `student@winterhold.example` |
-| Faculty | `faculty@winterhold.example` |
+| Student, junior with an empty schedule for next semester | `student@winterhold.example` |
+| Student, new this fall | `freshman@winterhold.example` |
+| Student, about to graduate | `senior@winterhold.example` |
+| Student, failing and on hold | `struggling@winterhold.example` |
+| Student, graduate program | `graduate@winterhold.example` |
+| Student, already graduated | `alumni@winterhold.example` |
+| Faculty, four classes with grades to enter | `faculty@winterhold.example` |
 | Researcher | `researcher@winterhold.example` |
 | Admin | `admin@winterhold.example` |
 
-The demo data is set in 2022: Spring 2022 is the current semester and Fall 2022 is open for registration. The `term_status` column of the `semester` table controls both.
+### The demo data
+
+The data covers Fall 2017 to Spring 2027: about 2,300 students (1,000 of them current), 70 professors, 2,900 classes and 44,000 enrollments. Fall 2026 is the current semester and Spring 2027 is open for registration. Every reset creates exactly the same data.
+
+- All people are invented, and so are their grades. Course descriptions, and the courses added since 2022, were written for this project.
+- `database/seed.php` plays the school semester by semester: students arrive, register, fail, retake, change majors, graduate or leave. It uses the names in `database/people.php` and the courses, majors and rooms in `database/catalog.sql`.
+- Semester dates come from `src/PHP/calendar.php`, which works them out for any year.
+
+To move on, an admin opens **Semester Info** and starts the next semester. This only works once every grade of the current semester is entered. It cannot be undone, except by resetting the demo data.
 
 | Task | Command |
 |---|---|
@@ -59,6 +72,8 @@ All rules live in `src/PHP/rules.php`:
 - **Retakes:** allowed after a grade below C. Only the best grade counts.
 - **GPA:** weighted by credits, and only for finished semesters.
 - **Scheduling:** a professor or room cannot be booked twice at overlapping times. Full-time professors teach up to 4 classes, part-time up to 2, and chairs none.
+- **Withdrawals:** a `W` stays on the transcript but counts for nothing.
+- **Graduation:** when a semester ends, students who have met every major and minor requirement and have enough credits graduate. Only current students can register.
 - **Deletes:** a course, class or professor cannot be deleted once students have taken the classes, because that would erase their grades.
 
 ### How the code is organised
@@ -68,7 +83,7 @@ All rules live in `src/PHP/rules.php`:
 | `Admin`, `Faculty`, `Researcher`, `Student`, `Visitor` | One file per address. Checks the role and says whose data to show |
 | `pages` | Pages that several roles share |
 | `layout.php`, `menu.php` | The frame around every page and the side menus |
-| `auth.php`, `rules.php`, `db.php` | Login and security, the school rules, the database connection |
+| `auth.php`, `rules.php`, `calendar.php`, `db.php` | Login and security, the school rules, the semester dates, the database connection |
 
 A new page starts with `auth.php` and `require_role()`, then puts its content between `page_start('Title')` and `page_end()`.
 
