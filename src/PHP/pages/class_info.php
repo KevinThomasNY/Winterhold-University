@@ -15,9 +15,11 @@ $courses_statement->execute([$crn]);
 $courses = $courses_statement->fetchAll();
 $courses_statement->closeCursor();
 
+$semester = db_run($db, 'select semester.* from semester inner join class_section on class_section.semester_id = semester.semester_id where crn = ?', [$crn])->fetch(PDO::FETCH_ASSOC);
+
 page_start('Faculty Schedule', ['alerts']);
 ?>
-        <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Schedule For <?= e(term_label(term($db, 'current'))) ?></span>
+        <span class="mx-8 bg-blue-100 text-blue-800 text-xl font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Schedule For <?= e($semester ? term_label($semester) : '') ?></span>
         <div class="mx-8 my-7 flex flex-col">
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
                 <div class="inline-block py-2 min-w-full sm:px-6 lg:px-8">

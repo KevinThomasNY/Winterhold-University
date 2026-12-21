@@ -32,7 +32,7 @@ inner join user on user.user_id = advisor.student_id
 inner join student_major on student_major.student_id = advisor.student_id
 inner join major on major.major_id = student_major.major_id
 inner join student on advisor.student_id = student.student_id
-where faculty_id = ?) and department.department_name = ? 
+where faculty_id = ?) and student.student_status = "Active" and department.department_name = ? 
 UNION
 select graduate_student.student_id, user.first_name, user.last_name, major.major_name, student.student_type
 from graduate_student
@@ -46,7 +46,7 @@ inner join user on user.user_id = advisor.student_id
 inner join student_major on student_major.student_id = advisor.student_id
 inner join major on major.major_id = student_major.major_id
 inner join student on advisor.student_id = student.student_id
-where faculty_id = ?) and department.department_name = ?;';
+where faculty_id = ?) and student.student_status = "Active" and department.department_name = ?;';
 $add_student_statement = $db->prepare($query_add_student);
 $add_student_statement->execute([$user_id, $department_name, $user_id, $department_name]);
 $add_students = $add_student_statement->fetchAll();

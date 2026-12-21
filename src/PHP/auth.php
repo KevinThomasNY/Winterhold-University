@@ -9,6 +9,7 @@
 
 session_start();
 require __DIR__ . '/db.php';
+require __DIR__ . '/calendar.php';
 require __DIR__ . '/rules.php';
 require __DIR__ . '/layout.php';
 

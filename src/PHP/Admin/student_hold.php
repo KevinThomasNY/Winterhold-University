@@ -4,7 +4,7 @@ require_role('Admin');
 
 $query_user = 'select user.user_id,user.first_name,user.last_name, student.student_type from user
 inner join student on user.user_id = student.student_id
-where  user_type = \'Student\';';
+where  user_type = \'Student\' and student_status = \'Active\';';
 $user_statement = $db->prepare($query_user);
 $user_statement->execute();
 $users = $user_statement->fetchAll();

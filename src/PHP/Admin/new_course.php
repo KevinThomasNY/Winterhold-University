@@ -40,8 +40,8 @@ if (isset($_POST['department_name'])) {
     $department_id = db_run($db, "select department_id from department where department_name like concat('%', ?, '%')", [$department])->fetchColumn();
     $problems = $problems ?: attempt($db, fn () => db_run(
         $db,
-        'insert into course (course_id, course_name, course_credits, department_id) values (?, ?, ?, ?)',
-        [$course_id, $name, $_POST['courseCredits'] ?? null, $department_id ?: null]
+        'insert into course (course_id, course_name, course_credits, department_id, course_description) values (?, ?, ?, ?, ?)',
+        [$course_id, $name, $_POST['courseCredits'] ?? null, $department_id ?: null, trim($_POST['courseDescription'] ?? '') ?: null]
     ), 'Course Not Added');
     show_result($problems, 'New Course Added Successfully...', $problems ? 'new_course.php' : 'home_course_catolog.php');
 }
@@ -69,6 +69,8 @@ page_start('Add New Course');
             <input type="text" name="courseName" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-1/4 p-2.5" pattern="[A-Za-z0-9 ,#'\/.]{3,100}" title="Course Name must be between 3-100 characters" required>
             <h2 class="mt-3 text-white">Enter Course Number (Must be exactly 4 digits):</h2>
             <input type="text" name="courseNumber" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-1/4 p-2.5" pattern="[0-9]{4}" title="Course Number must be exactly 4 digits" required>
+            <h2 class="mt-3 text-white">Enter Course Description (optional):</h2>
+            <textarea name="courseDescription" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-1/4 p-2.5" rows="3" maxlength="300"></textarea>
             <h2 class="mt-3 text-white">Enter Course Credits:</h2>
             <input type="number" name="courseCredits" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-30 p-2.5" min="1" max="20" required>
             <input class="block mt-5" type="submit" value="Submit"></p>

@@ -6,7 +6,8 @@ inner join student_major on student_history.student_id = student_major.student_i
 inner join major on major.major_id = student_major.major_id
 inner join semester on semester.semester_id = student_history.semester_id
 inner join course on course.course_id = student_history.course_id
-where student_history.semester_id in (select semester_id from semester where term_status is null) and student_history.student_id = ?;';
+where student_history.semester_id in (select semester_id from semester where term_status is null) and student_history.student_id = ?
+order by semester.semester_year, semester.semester_id desc, student_history.course_id;';
 
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute([$student_id]);

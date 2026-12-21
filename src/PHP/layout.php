@@ -90,7 +90,7 @@ function page_end(array $links = []): void
 {
     ?>
         <footer class="p-4 bg-white rounded-lg shadow md:flex md:items-center md:justify-between md:p-6 dark:bg-gray-800">
-            <span class="text-sm text-gray-500 sm:text-center dark:text-gray-400">© 2022 <a href="../../home.html" class="hover:underline">Winterhold University</a>. All Rights Reserved. </span>
+            <span class="text-sm text-gray-500 sm:text-center dark:text-gray-400">© <?= date('Y') ?> <a href="../../home.html" class="hover:underline">Winterhold University</a>. All Rights Reserved. </span>
             <ul class="flex flex-wrap items-center mt-3 text-sm text-gray-500 dark:text-gray-400 sm:mt-0">
                 <?php foreach ($links as $label => $address) : ?>
                 <li><a href="<?= e($address) ?>" class="inline-block text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 mr-2 mb-2"><?= e($label) ?></a></li>
@@ -106,6 +106,23 @@ function page_end(array $links = []): void
 
 </html>
 <?php
+}
+
+/** Options for the department filters. The pages expect the quotes around each value. */
+function department_options(PDO $db): void
+{
+    $names = $db->query('select department_name from department order by department_name')->fetchAll(PDO::FETCH_COLUMN);
+    foreach (['All Departments', ...$names] as $name) {
+        echo '<option value="' . e("'$name'") . '">' . e($name) . '</option>';
+    }
+}
+
+/** "Showing 1-50 of 900" with links to the previous and next page of a list. */
+function page_links(int $total, int $page, int $size, array $filters): void
+{
+    $link = fn (int $to, string $label): string => '<a class="underline mx-2" href="?' . e(http_build_query($filters + ['page' => $to])) . '">' . $label . '</a>';
+    echo '<p class="text-white my-4">' . ($total ? 'Showing ' . (($page - 1) * $size + 1) . '-' . min($total, $page * $size) . " of $total" : 'Nobody found')
+        . ($page > 1 ? $link($page - 1, 'Previous') : '') . ($page * $size < $total ? $link($page + 1, 'Next') : '') . '</p>';
 }
 
 /** Turns "MWF" into "Monday/Wednesday/Friday". */

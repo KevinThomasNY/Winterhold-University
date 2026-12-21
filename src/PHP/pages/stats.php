@@ -4,7 +4,8 @@
 //The below total amount of each user
 $query_courses = 'select user_type, count(*) as total
 from user
-where user_type != "Researcher"
+left join student on student.student_id = user.user_id
+where user_type != "Researcher" and (student_status is null or student_status = "Active")
 group by user_type;';
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute();
@@ -13,7 +14,8 @@ $courses_statement->closeCursor();
 //For Pie Chart
 $result = $db->query('select user_type, count(*) as total
 from user
-where user_type != "Researcher"
+left join student on student.student_id = user.user_id
+where user_type != "Researcher" and (student_status is null or student_status = "Active")
 group by user_type;');
 
 while ($rows = $result->fetch()){
@@ -23,6 +25,7 @@ while ($rows = $result->fetch()){
 //For student pie Chart
 $result = $db->query('select student_type, count(*) as total_students
 from student
+where student_status = \'Active\'
 group by student_type;');
 
 while ($rows = $result->fetch()){
@@ -31,6 +34,7 @@ while ($rows = $result->fetch()){
 }
 $query_students = 'select student_type, count(*) as total_students
 from student
+where student_status = \'Active\'
 group by student_type;';
 $student_statement = $db->prepare($query_students);
 $student_statement->execute();
@@ -39,6 +43,8 @@ $student_statement->closeCursor();
 //Major bar chart
 $query_majors = 'select major.major_name, count(*) as total_major from major
 inner join student_major on major.major_id = student_major.major_id
+inner join student on student.student_id = student_major.student_id
+where student_status = \'Active\'
 group by major.major_name';
 $major_statement = $db->prepare($query_majors);
 $major_statement->execute();
@@ -47,6 +53,8 @@ $major_statement->closeCursor();
 
 $result = $db->query('select major.major_name, count(*) as total_major from major
 inner join student_major on major.major_id = student_major.major_id
+inner join student on student.student_id = student_major.student_id
+where student_status = \'Active\'
 group by major.major_name');
 
 while ($rows = $result->fetch()){
@@ -56,6 +64,8 @@ while ($rows = $result->fetch()){
 //Minor Bar Chart
 $query_minors = 'select minor.minor_name, count(*) as total_minor from minor
 inner join student_minor on minor.minor_id = student_minor.minor_id
+inner join student on student.student_id = student_minor.student_id
+where student_status = \'Active\'
 group by minor.minor_name';
 $minor_statement = $db->prepare($query_minors);
 $minor_statement->execute();
@@ -64,6 +74,8 @@ $minor_statement->closeCursor();
 
 $result = $db->query('select minor.minor_name, count(*) as total_minor from minor
 inner join student_minor on minor.minor_id = student_minor.minor_id
+inner join student on student.student_id = student_minor.student_id
+where student_status = \'Active\'
 group by minor.minor_name');
 
 while ($rows = $result->fetch()){
@@ -88,6 +100,18 @@ while ($rows = $result->fetch()){
   $total_facultys[] = $rows['total_faculty'];
 }
 
+// Students and graduates per school year. A school year starts in the fall.
+$history = $db->query('select concat("Fall ", semester_year) as fall, semester_year, count(distinct student_id) as students
+    from student_history inner join semester using (semester_id)
+    where semester_id like "SEMF%" and (term_status is null or term_status = "current")
+    group by semester_year order by semester_year')->fetchAll(PDO::FETCH_ASSOC);
+$graduates = $db->query('select right(status_date, 4), count(*) from student where student_status = "Graduated"
+    group by 1')->fetchAll(PDO::FETCH_KEY_PAIR);
+foreach ($history as &$year) {
+    $year['graduates'] = $graduates[$year['semester_year'] + 1] ?? 0;
+}
+unset($year);
+
 page_start('Statistics', ['charts']);
 ?>
     <style>
@@ -101,6 +125,22 @@ page_start('Statistics', ['charts']);
             background-color: #000000;
         }
     </style>
+        <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Growth Since 2017</span>
+        <div class="mx-8 my-4" style="max-width: 900px">
+            <canvas id="growth"></canvas>
+        </div>
+        <script>
+            new Chart(document.getElementById('growth'), {
+                data: {
+                    labels: <?= js(array_column($history, 'fall')) ?>,
+                    datasets: [
+                        { type: 'line', label: 'Students in the fall', data: <?= js(array_column($history, 'students')) ?>, borderColor: 'rgb(54, 162, 235)', backgroundColor: 'rgb(54, 162, 235)' },
+                        { type: 'bar', label: 'Graduates the next calendar year', data: <?= js(array_column($history, 'graduates')) ?>, backgroundColor: 'rgb(255, 159, 64)' },
+                    ],
+                },
+                options: { scales: { y: { beginAtZero: true } } },
+            });
+        </script>
         <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Total # of Each User Type</span>
         <div class="mx-8 flex flex-col">
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
@@ -141,7 +181,7 @@ page_start('Statistics', ['charts']);
             };
             var myChart = new Chart(document.getElementById('user_amount'), config);
         </script>
-        <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Total # of Each Student Type</span>
+        <span class="ml-8 bg-blue-100 text-blue-800 text-lg font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-blue-200 dark:text-blue-800">Current Students by Type</span>
         <div class="mx-8 flex flex-col">
             <div class="overflow-x-auto sm:-mx-6 lg:-mx-8">
                 <div class="inline-block py-2 min-w-full sm:px-6 lg:px-8">

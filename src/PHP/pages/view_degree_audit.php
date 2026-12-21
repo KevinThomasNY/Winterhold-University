@@ -6,7 +6,8 @@ inner join student_major on student_history.student_id = student_major.student_i
 inner join major on major.major_id = student_major.major_id
 inner join semester on semester.semester_id = student_history.semester_id
 inner join course on course.course_id = student_history.course_id
-where student_history.semester_id in (select semester_id from semester where term_status is null) and student_history.student_id = ?;';
+where student_history.semester_id in (select semester_id from semester where term_status is null) and student_history.student_id = ?
+order by semester.semester_year, semester.semester_id desc, student_history.course_id;';
 
 $courses_statement = $db->prepare($query_courses);
 $courses_statement->execute([$student_id]);
@@ -119,6 +120,7 @@ page_start('Degree Audit', ['alerts']);
                 <p class="px-5 py-1 text-base text-gray-600">Department: <?php echo e($department_name); ?></p>
                 <p class="px-5 py-1 text-base text-green-600">GPA: <?php echo number_format($record['gpa'], 2, '.', ''); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600">Current Completed Credits: <?php echo e($record['credits']); ?></p>
+                <p class="px-5 py-1 text-base text-gray-600">Credits Needed For The Degree: <?php echo e($number_of_credits); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600">Major Total Required Credits: <?php echo e($requiredCourseSum); ?></p>
                 <p class="px-5 py-1 text-base text-gray-600"><?php if($minor_id == null){echo "No Minor";}else{echo e("Minor: ".$minor_name);} ?></p>
                 <p class="px-5 py-1 text-base text-gray-600"><?php if($minor_id == null){echo "";}else{echo e("Minor Total Credits: ".$requiredCourseSumMinor);} ?></p>

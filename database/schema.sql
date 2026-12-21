@@ -10,6 +10,8 @@
 --     registration. All other semesters are in the past.
 --   * class_section.available_seats is the size of the class. Free seats are
 --     that number minus the enrolled students.
+--   * student_status, course_description and calendar_event are new.
+--   * student_history.grade 'W' is a withdrawal. It counts for nothing.
 
 CREATE TABLE `user` (
   `user_id` int NOT NULL,
@@ -150,6 +152,16 @@ CREATE TABLE `semester` (
   UNIQUE KEY (`term_status`)
 );
 
+CREATE TABLE `calendar_event` (
+  `event_id` int NOT NULL AUTO_INCREMENT,
+  `semester_id` varchar(10) NOT NULL,
+  `starts_on` date NOT NULL,
+  `ends_on` date DEFAULT NULL,
+  `event_name` varchar(100) NOT NULL,
+  PRIMARY KEY (`event_id`),
+  FOREIGN KEY (`semester_id`) REFERENCES `semester` (`semester_id`) ON DELETE CASCADE
+);
+
 CREATE TABLE `hold` (
   `hold_id` int NOT NULL,
   `hold_type` varchar(20) NOT NULL,
@@ -184,6 +196,7 @@ CREATE TABLE `course` (
   `course_name` varchar(100) DEFAULT NULL,
   `course_credits` varchar(2) NOT NULL,
   `department_id` int NOT NULL,
+  `course_description` varchar(300) DEFAULT NULL,
   PRIMARY KEY (`course_id`),
   UNIQUE KEY (`course_name`),
   FOREIGN KEY (`department_id`) REFERENCES `department` (`department_id`)
@@ -237,7 +250,10 @@ CREATE TABLE `minor_requirements` (
 CREATE TABLE `student` (
   `student_id` int NOT NULL,
   `student_type` varchar(15) NOT NULL,
+  `student_status` enum('Active', 'Graduated', 'Left') NOT NULL DEFAULT 'Active',
+  `status_date` varchar(20) DEFAULT NULL,
   PRIMARY KEY (`student_id`),
+  KEY (`student_status`),
   FOREIGN KEY (`student_id`) REFERENCES `user` (`user_id`) ON DELETE CASCADE
 );
 

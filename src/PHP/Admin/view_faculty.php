@@ -33,19 +33,8 @@ page_start('View Faculty');
             <h2 class="text-white">Select Department:</h2>
             <div class="relative inline-block w-100 text-gray-700">
                 <select id="select" name="department_name" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="'All Departments'">All Departments</option>
-                    <option value="'Accounting, Taxation & Business Law'">Accounting, Taxation & Business Law</option>
-                    <option value="'American Studies/Media & Communications'">American Studies/Media & Communications</option>
-                    <option value="'Biological Sciences'">Biological Sciences</option>
-                    <option value="'English'">English</option>
-                    <option value="'Exceptional Education & Learning'">Exceptional Education & Learning</option>
-                    <option value="'History & Philosophy'">History & Philosophy</option>
-                    <option value="'Mathematics, Computer & Information Science'">Mathematics, Computer & Information Science</option>
-                    <option value="'Modern Languages'">Modern Languages</option>
-                    <option value="'Politics, Economics & Law'">Politics, Economics & Law</option>
-                    <option value="'Psychology'">Psychology</option>
-                    <option value="'Public Health'">Public Health</option>
-                    <option value="'Visual Arts'">Visual Arts</option>
+                    <?php department_options($db); ?>
+
                 </select>
                 <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
                     <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">

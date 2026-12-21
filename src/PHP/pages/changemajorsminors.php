@@ -30,7 +30,7 @@ page_start('Change Majors / Minors', ['alerts']);
             <!-- add a select box containing options -->
             <!-- for SELECT query --> <?php
             // major
-            $query_major = 'select * from major where number_of_credits = 100';
+            $query_major = 'select * from major where number_of_credits >= 100';
             $major_statement = $db->prepare($query_major);
             $major_statement->execute();
             $majors = $major_statement->fetchAll();

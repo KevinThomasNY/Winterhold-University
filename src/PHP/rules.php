@@ -29,6 +29,60 @@ function term_label(array $semester): string
     return rtrim($semester['semester_name'], '0123456789') . ' ' . $semester['semester_year'];
 }
 
+/** Grades that professors still have to enter for the current semester. */
+function missing_grades(PDO $db): int
+{
+    return (int) db_run($db, 'select count(*) from student_history where grade is null and semester_id = ?', [term($db, 'current')['semester_id']])->fetchColumn();
+}
+
+/**
+ * Ends the current semester. The registration semester becomes the current one,
+ * and a new one opens with the classes of the same season a year earlier.
+ * Students who completed their degree graduate.
+ */
+function start_next_semester(PDO $db): array
+{
+    [$ending, $starting] = [term($db, 'current'), term($db, 'registration')];
+    if ($missing = missing_grades($db)) {
+        return ["$missing grades are still missing for " . term_label($ending) . '.'];
+    }
+    $plan = semester_plan(next_semester_id($starting['semester_id']));
+    $new = $plan['row'][0];
+    $yearBefore = substr($new, 0, 4) . ((int) substr($new, 4) - 1);
+
+    return attempt($db, function () use ($db, $ending, $starting, $plan, $new, $yearBefore): void {
+        // Fails when somebody else has just done the same
+        if (!db_run($db, "update semester set term_status = null where semester_id = ? and term_status = 'current'", [$ending['semester_id']])->rowCount()) {
+            throw new PDOException('The semester has already changed.');
+        }
+        db_run($db, "update semester set term_status = 'current' where semester_id = ?", [$starting['semester_id']]);
+        db_run($db, "insert into semester values (?, ?, ?, ?, ?, ?, ?, ?, 'registration')", $plan['row']);
+        foreach ($plan['events'] as $event) {
+            db_run($db, 'insert into calendar_event (semester_id, starts_on, ends_on, event_name) values (?, ?, ?, ?)', $event);
+        }
+
+        $crn = $db->query('select max(crn) from class_section')->fetchColumn();
+        db_run($db, 'insert into class_section (crn, course_name, section, faculty_id, building_id, room_id, semester_id, time_slot_id, available_seats)
+            select ? + 5 * row_number() over (order by crn), course_name, section, faculty_id, building_id, room_id, ?, time_slot_id, available_seats
+            from class_section where semester_id = ?', [$crn, $new, $yearBefore]);
+        db_run($db, 'insert into faculty_history (faculty_id, crn, semester_id, course_id)
+            select faculty_id, crn, semester_id, course_id from class_section
+            inner join course on course.course_name = class_section.course_name where semester_id = ?', [$new]);
+
+        foreach ($db->query("select student_id from student where student_status = 'Active'")->fetchAll(PDO::FETCH_COLUMN) as $studentId) {
+            $record = academic_record($db, $studentId);
+            if (degree_complete($db, $studentId, $record)) {
+                db_run($db, "update student set student_status = 'Graduated', status_date = ? where student_id = ?", [$ending['semester_end_time'], $studentId]);
+                db_run($db, 'delete from student_history where student_id = ? and semester_id = ?', [$studentId, $starting['semester_id']]);
+                db_run($db, 'delete from advisor where student_id = ?', [$studentId]);
+                db_run($db, 'delete from student_hold where student_id = ?', [$studentId]);
+            }
+            $year = ['Freshman', 'Sophomore', 'Junior', 'Senior'][min(3, intdiv($record['credits'], 30))];
+            db_run($db, 'update undergraduate_student set student_year = ? where student_id = ?', [$year, $studentId]);
+        }
+    }, 'The semester could not be changed. Reload the page and try again.');
+}
+
 // ----------------------------------------------------------------- grades
 
 function meets_grade(?string $grade, string $minimum): bool
@@ -38,14 +92,15 @@ function meets_grade(?string $grade, string $minimum): bool
 
 /**
  * Everything finished before the current semester. When a course was taken more
- * than once, only the best grade counts. The GPA is weighted by credits.
+ * than once, only the best grade counts. The GPA is weighted by credits. A 'W'
+ * is a withdrawal and counts for nothing.
  */
 function academic_record(PDO $db, mixed $studentId): array
 {
-    $rows = db_run($db, 'select student_history.course_id, grade, course_credits from student_history
+    $rows = db_run($db, "select student_history.course_id, grade, course_credits from student_history
         inner join semester on semester.semester_id = student_history.semester_id
         inner join course on course.course_id = student_history.course_id
-        where term_status is null and grade is not null and student_id = ?', [$studentId])->fetchAll(PDO::FETCH_ASSOC);
+        where term_status is null and grade <> 'W' and student_id = ?", [$studentId])->fetchAll(PDO::FETCH_ASSOC);
 
     $best = $credits = [];
     foreach ($rows as $row) {
@@ -62,6 +117,24 @@ function academic_record(PDO $db, mixed $studentId): array
     }
     $attempted = array_sum($credits);
     return ['gpa' => $attempted ? $points / $attempted : 0.0, 'credits' => $earned, 'grades' => $best];
+}
+
+/** True when every major and minor requirement is met and there are enough credits. */
+function degree_complete(PDO $db, mixed $studentId, array $record): bool
+{
+    $needed = db_run($db, 'select number_of_credits from major inner join student_major using (major_id) where student_id = ?', [$studentId])->fetchColumn();
+    if (!$needed || $record['credits'] < $needed) {
+        return false;
+    }
+    $requirements = db_run($db, 'select course_id, min_grade from major_requirements inner join student_major using (major_id) where student_id = ?
+        union all
+        select course_id, min_grade from minor_requirements inner join student_minor using (minor_id) where student_id = ?', [$studentId, $studentId]);
+    foreach ($requirements as $required) {
+        if (!meets_grade($record['grades'][$required['course_id']] ?? null, $required['min_grade'] ?? PASSING_GRADE)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // ------------------------------------------------------------ class times
@@ -129,6 +202,9 @@ function registration_problems(PDO $db, mixed $studentId, string $type, array $c
     $courseId = db_run($db, 'select course_id from course where course_name = ?', [$class['course_name']])->fetchColumn();
     $problems = [];
 
+    if (db_run($db, 'select student_status from student where student_id = ?', [$studentId])->fetchColumn() !== 'Active') {
+        $problems[] = 'Only current students can register.';
+    }
     if (db_run($db, 'select 1 from student_hold where student_id = ?', [$studentId])->fetchColumn()) {
         $problems[] = 'Student has a hold, cannot register for a class.';
     }
@@ -290,7 +366,7 @@ function update_class(PDO $db, mixed $crn, mixed $facultyId, string $slot, strin
 
 // ----------------------------------------------------- majors and minors
 
-/** Undergraduate majors take 100 credits, graduate programs fewer. */
+/** Undergraduate degrees take 120 credits, graduate programs fewer than 100. */
 function major_level(array $major): string
 {
     return $major['number_of_credits'] >= 100 ? 'Undergraduate' : 'Graduate';

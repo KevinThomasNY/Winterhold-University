@@ -2,7 +2,7 @@
 // Course catalog. Admins can also edit prerequisites and delete courses.
 
 $admin = page_role() === 'Admin';
-$query_courses = 'select course.course_id, course.course_credits, course.course_name, department.department_name
+$query_courses = 'select course.course_id, course.course_credits, course.course_name, course.course_description, department.department_name
 from course
 inner join department on course.department_id = department.department_id
 order by department.department_name, course.course_id;';
@@ -19,19 +19,8 @@ page_start('Course Catalog');
             <h2 class="text-white">Select Department:</h2>
             <div class="relative inline-block w-100 text-gray-700">
                 <select id="select" name="department_name" class=" w-full h-10 pl-3 pr-6 text-base placeholder-gray-600 border rounded-lg appearance-none focus:shadow-outline">
-                    <option value="'All Departments'">All Departments</option>
-                    <option value="'Accounting, Taxation & Business Law'">Accounting, Taxation & Business Law</option>
-                    <option value="'American Studies/Media & Communications'">American Studies/Media & Communications</option>
-                    <option value="'Biological Sciences'">Biological Sciences</option>
-                    <option value="'English'">English</option>
-                    <option value="'Exceptional Education & Learning'">Exceptional Education & Learning</option>
-                    <option value="'History & Philosophy'">History & Philosophy</option>
-                    <option value="'Mathematics, Computer & Information Science'">Mathematics, Computer & Information Science</option>
-                    <option value="'Modern Languages'">Modern Languages</option>
-                    <option value="'Politics, Economics & Law'">Politics, Economics & Law</option>
-                    <option value="'Psychology'">Psychology</option>
-                    <option value="'Public Health'">Public Health</option>
-                    <option value="'Visual Arts'">Visual Arts</option>
+                    <?php department_options($db); ?>
+
                 </select>
                 <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
                     <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
@@ -47,7 +36,7 @@ page_start('Course Catalog');
             if(isset($_POST['department_name'])){
                 $dep_name = $_POST['department_name'];
                 if($dep_name == "'All Departments'"){
-                    $query_courses = 'select course.course_id, course.course_credits, course.course_name, department.department_name
+                    $query_courses = 'select course.course_id, course.course_credits, course.course_name, course.course_description, department.department_name
                     from course
                     inner join department on course.department_id = department.department_id
                     order by department.department_name, course.course_id;';
@@ -58,10 +47,11 @@ page_start('Course Catalog');
                     $courses_statement->closeCursor();
                 }
                 else{
-                    $query_courses = 'select course.course_id, course.course_credits, course.course_name, department.department_name
+                    $query_courses = 'select course.course_id, course.course_credits, course.course_name, course.course_description, department.department_name
                     from course
                     inner join department on course.department_id = department.department_id
-                    where department.department_name = ?;';
+                    where department.department_name = ?
+                    order by course.course_id;';
                     $courses_statement = $db->prepare($query_courses);
                     $courses_statement->execute([trim($dep_name, "'")]);
                     $courses = $courses_statement->fetchAll();
@@ -89,7 +79,7 @@ page_start('Course Catalog');
                             </thead>
                             <tbody> <?php foreach ($courses as $course) : ?> <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50">
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_id']); ?> </td>
-                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_name']); ?> </td>
+                                    <td class="py-4 px-6 text-sm font-medium text-gray-900 dark:text-white" style="min-width: 20rem"><?php echo e($course['course_name']); ?><p class="mt-1 font-normal text-gray-500 dark:text-gray-400"><?php echo e($course['course_description']); ?></p></td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['course_credits']); ?> </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><?php echo e($course['department_name']); ?> </td>
                                     <td class="py-4 px-6 text-sm font-medium text-gray-900 whitespace-nowrap dark:text-white"><a class="font-medium text-blue-600 dark:text-blue-500 hover:underline" href="view_prereq.php?varname=<?php echo urlencode($course['course_id']) ?>">View Prerequisites</a> </td>
