@@ -392,20 +392,40 @@ function create_user(PDO $db, array $input): array
 
 // ---------------------------------------------------------------- deletes
 
+/**
+ * Refuses when students took these classes, because deleting a class, course
+ * or professor also deletes the grades. Classes that are only open for
+ * registration can go; their students are taken off them.
+ */
+function student_record_problems(PDO $db, string $column, mixed $value): array
+{
+    if (!in_array($column, ['class_section.crn', 'class_section.faculty_id', 'student_history.course_id'], true)) {
+        throw new InvalidArgumentException($column);
+    }
+    $students = db_run($db, "select count(distinct student_history.student_id) from student_history
+        inner join class_section on class_section.crn = student_history.crn
+        inner join semester on semester.semester_id = student_history.semester_id
+        where $column = ? and (term_status is null or term_status <> 'registration' or grade is not null)", [$value])->fetchColumn();
+    return $students ? ["Not deleted: this would also erase the grades of $students student" . ($students > 1 ? 's' : '') . '.'] : [];
+}
+
 function delete_class(PDO $db, mixed $crn): array
 {
-    return attempt($db, fn () => db_run($db, 'delete from class_section where crn = ?', [$crn]));
+    return student_record_problems($db, 'class_section.crn', $crn)
+        ?: attempt($db, fn () => db_run($db, 'delete from class_section where crn = ?', [$crn]));
 }
 
 function delete_course(PDO $db, mixed $courseId): array
 {
-    return attempt($db, fn () => db_run($db, 'delete from course where course_id = ?', [$courseId]));
+    return student_record_problems($db, 'student_history.course_id', $courseId)
+        ?: attempt($db, fn () => db_run($db, 'delete from course where course_id = ?', [$courseId]));
 }
 
 /** A student's own records go with the student. */
 function delete_user(PDO $db, mixed $userId): array
 {
-    return attempt($db, fn () => db_run($db, 'delete from user where user_id = ?', [$userId]));
+    return student_record_problems($db, 'class_section.faculty_id', $userId)
+        ?: attempt($db, fn () => db_run($db, 'delete from user where user_id = ?', [$userId]));
 }
 
 /** Runs a change completely or not at all. Returns the message if it failed. */

@@ -59,6 +59,7 @@ All rules live in `src/PHP/rules.php`:
 - **Retakes:** allowed after a grade below C. Only the best grade counts.
 - **GPA:** weighted by credits, and only for finished semesters.
 - **Scheduling:** a professor or room cannot be booked twice at overlapping times. Full-time professors teach up to 4 classes, part-time up to 2, and chairs none.
+- **Deletes:** a course, class or professor cannot be deleted once students have taken the classes, because that would erase their grades.
 
 ### How the code is organised
 
