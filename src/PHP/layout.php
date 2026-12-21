@@ -14,8 +14,8 @@ const PAGE_LIBRARIES = [
     'charts' => '<link rel="stylesheet" href="/css/stats.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="/JavaScript/charts.js"></script>',
-    'tables' => '<link rel="stylesheet" href="/css/master.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/jquery.dataTables.min.css">
+    'tables' => '<link rel="stylesheet" href="https://cdn.datatables.net/1.11.5/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="/css/master.css">
     <script src="https://code.jquery.com/jquery-3.5.1.js"></script>
     <script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>',
 ];

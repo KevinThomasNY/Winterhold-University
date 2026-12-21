@@ -1,4 +1,4 @@
-/* Pages with a sortable table. Loaded after base.css */
+/* Pages with a sortable table. Loaded after base.css and the DataTables styles, to replace their colours */
 body {
   font-family: inherit;
   color: #000;
