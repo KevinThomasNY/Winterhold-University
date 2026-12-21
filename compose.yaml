@@ -1,7 +1,7 @@
 name: winterhold
 
-# Ports are bound to 127.0.0.1 on purpose: the app is not yet safe to expose
-# to a network (see the README).
+# Ports are bound to 127.0.0.1 on purpose: the app still needs HTTPS and
+# a login limit before it faces a network (see the README).
 services:
   web:
     image: winterhold-web

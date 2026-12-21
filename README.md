@@ -41,7 +41,14 @@ The demo data is set in 2022: Spring 2022 is the current semester and Fall 2022 
 | View PHP errors | `docker compose logs -f web` |
 | Open phpMyAdmin at http://localhost:8081 | `docker compose --profile tools up -d` |
 
-> **Do not put this version on the internet.** It still has the original security problems: pages do not check roles, passwords are stored as plain text, and many queries are open to SQL injection. Docker only accepts connections from your own computer.
+> **Not ready for the internet yet.** The pages themselves are protected (see below), but a public site also needs HTTPS, a limit on login attempts and regular resets of the demo data. Docker only accepts connections from your own computer.
+
+### Security
+
+- Every page behind the login starts with `src/PHP/auth.php`, which checks the user's role. Students can only change their own records, and faculty can only open their own classes, students and advisees.
+- Passwords are stored as hashes and never shown. An admin can set a new one from the user's edit page; leaving the field blank keeps the current one.
+- Queries use bound parameters, and output is escaped with `e()` (HTML) or `js()` (JavaScript).
+- Every change is sent as a form with a CSRF token, so links cannot change data.
 
 ## Project Description:
 This is a full stack website built for a System Design and Implementation class. The goal was to recreate a college registration system. There are 4 different logins: student, faculty, researcher, and admin. Students have the ability to register for classes. However, students cannot register for classes if they have a hold on their account, if they're taking another class at the same time, if there are no more available seats, if they do not meet the prerequisite requirements for the class, if they already took the course, if they exceed the credit limit, or if they are taking a graduate course as an undergraduate student and vice versa. Faculty have the ability to take attendance and assign grades to their students. Also, if the faculty member is an advisor, they can view the students' transcript. Researchers can view stats about Winterhold University. The stats include the total number of users, undergrad vs graduate student amount, total students in each major/minor, and total faculty members in each department. The admin has the authority. They can create courses for the course catalog, add/drop classes to the master schedule, add/drop classes to a student's schedule, add/remove holds to a student, and create new users.
