@@ -32,7 +32,7 @@ Log in with any of these accounts. The password is `DEMO_PASSWORD` in your `.env
 | Researcher | `researcher@winterhold.example` |
 | Admin | `admin@winterhold.example` |
 
-The demo data is set in 2022: Spring 2022 is the current semester and Fall 2022 is open for registration.
+The demo data is set in 2022: Spring 2022 is the current semester and Fall 2022 is open for registration. The `term_status` column of the `semester` table controls both.
 
 | Task | Command |
 |---|---|
@@ -49,6 +49,16 @@ The demo data is set in 2022: Spring 2022 is the current semester and Fall 2022 
 - Passwords are stored as hashes and never shown. An admin can set a new one from the user's edit page; leaving the field blank keeps the current one.
 - Queries use bound parameters, and output is escaped with `e()` (HTML) or `js()` (JavaScript).
 - Every change is sent as a form with a CSRF token, so links cannot change data.
+
+### School rules
+
+All rules live in `src/PHP/rules.php`:
+
+- **Registration:** at most 4 classes, no holds, no overlapping times, a free seat, and the right level (undergraduate or graduate).
+- **Prerequisites:** need the minimum grade, or the course must be in progress this semester.
+- **Retakes:** allowed after a grade below C. Only the best grade counts.
+- **GPA:** weighted by credits, and only for finished semesters.
+- **Scheduling:** a professor or room cannot be booked twice at overlapping times. Full-time professors teach up to 4 classes, part-time up to 2, and chairs none.
 
 ## Project Description:
 This is a full stack website built for a System Design and Implementation class. The goal was to recreate a college registration system. There are 4 different logins: student, faculty, researcher, and admin. Students have the ability to register for classes. However, students cannot register for classes if they have a hold on their account, if they're taking another class at the same time, if there are no more available seats, if they do not meet the prerequisite requirements for the class, if they already took the course, if they exceed the credit limit, or if they are taking a graduate course as an undergraduate student and vice versa. Faculty have the ability to take attendance and assign grades to their students. Also, if the faculty member is an advisor, they can view the students' transcript. Researchers can view stats about Winterhold University. The stats include the total number of users, undergrad vs graduate student amount, total students in each major/minor, and total faculty members in each department. The admin has the authority. They can create courses for the course catalog, add/drop classes to the master schedule, add/drop classes to a student's schedule, add/remove holds to a student, and create new users.
