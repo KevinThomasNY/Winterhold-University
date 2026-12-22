@@ -3,7 +3,7 @@
 page_start('Welcome ' . signed_in('first_name'));
 ?>
         <div class="mx-auto w-2/4 max-w-3xl bg-slate-500 rounded-lg">
-            <img class="rounded-t-lg" src="/resources/images/logininHome.png" alt="">
+            <img class="rounded-t-lg" src="/resources/images/logininHome.png?v=2" alt="">
             <div class="p-5 text-white">
                 <h5 class="mb-2 text-2xl font-bold tracking-tight">Welcome <?= e(signed_in('first_name') . ' ' . signed_in('last_name')) ?></h5>
                 <p class="mb-3">User Account: <?= e(signed_in('user_type')) ?></p>

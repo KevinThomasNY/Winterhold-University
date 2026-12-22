@@ -46,7 +46,7 @@
           </div>
           <div class="right-col">
             <img
-              src="./resources/images/main-section.png"
+              src="./resources/images/main-section.png?v=2"
               alt="databases_img"
             />
           </div>
@@ -129,7 +129,17 @@
       <img src="./resources/images/CopyRight.png" alt="copy_right" />
       <p>Winterhold University</p>
     </footer>
-    <script src="./JavaScript/three.js" type="module"></script>
+    <!-- Where the browser finds the libraries that three.js imports -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+          "three-animation-pointer": "https://cdn.jsdelivr.net/npm/@needle-tools/three-animation-pointer@1.1.3/src/index.js"
+        }
+      }
+    </script>
+    <script src="./JavaScript/three.js?v=2" type="module"></script>
     <script src="./JavaScript/hamburger_menu.js"></script>
   </body>
 </html>

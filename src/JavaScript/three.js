@@ -1,178 +1,89 @@
 /*
-This file is for THREE.js
-THREE.js is used for importing the 3D animated model
-found in the homepage.
-Annimation include two spinning computer fans
+The moving 3D model at the bottom of the home page, drawn with Three.js.
+The model has four animations: two fans, the flowing data and the blinking lights.
+The library addresses are in the import map in home.html.
 */
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+// The blinking lights change material colors, which Three.js can't play by itself
+import { GLTFAnimationPointerExtension } from "three-animation-pointer";
 
-//Importing THREE.js from cdn
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.118/build/three.module.js";
-//GLTFLoader is to load the .gltf file
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.118.1/examples/jsm/loaders/GLTFLoader.js";
-/*
-OrbitControls allow for movement
-Currently disabled 
-*/
-import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.118/examples/jsm/controls/OrbitControls.js";
+// Raise the number when the model changes, so browsers drop their saved copy
+const MODEL_URL = "./resources/models/Winterhold3DModel.glb?v=2";
+const MODEL_SCALE = 10;
+const MODEL_TURN = 2.6;
 
-// Star of THREE.js
-/**
- * Loaders
- */
-const gltfLoader = new GLTFLoader();
+const BACKGROUND_COLOR = 0x333645;
+const LIGHT_COLOR = 0xffffff;
+const LIGHT_STRENGTH = 3;
+const EXPOSURE = 1.1;
+const SHADOW_SIZE = 1024;
 
-/**
- * Base
- */
+// Screens narrower than this get a camera that stands further back
+const SMALL_SCREEN = 850;
+const CAMERA_POSITION = [-4, 5, -14];
+const CAMERA_POSITION_SMALL = [-5, 5, -15];
+const CAMERA_ANGLE = 75;
+const MAX_PIXEL_RATIO = 2;
 
-// Canvas
-const canvas = document.querySelector("canvas.webgl");
-
-// Scene
 const scene = new THREE.Scene();
+scene.background = new THREE.Color(BACKGROUND_COLOR);
 
-/**
- * Update all materials shadows
- */
-const updateAllMaterials = () => {
-  scene.traverse((child) => {
-    if (
-      child instanceof THREE.Mesh &&
-      child.material instanceof THREE.MeshStandardMaterial
-    ) {
-      child.material.needsUpdate = true;
-      child.castShadow = true;
-      child.receiveShadow = true;
-    }
-  });
-};
+const light = new THREE.DirectionalLight(LIGHT_COLOR, LIGHT_STRENGTH);
+light.position.set(-2.2, 3, -4.464);
+light.castShadow = true;
+light.shadow.camera.far = 15;
+light.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
+light.shadow.normalBias = 0.05;
+scene.add(light);
 
-scene.background = new THREE.Color(0x333645);
+const camera = new THREE.PerspectiveCamera(CAMERA_ANGLE, 1, 0.1, 100);
 
-/**
- * 3D Database Model
- */
-let mixer = null;
-gltfLoader.load("./resources/models/Winterhold3DModel.glb", (gltf) => {
-  gltf.scene.scale.set(10, 10, 10);
-  gltf.scene.position.set(0, 0, 0);
-  gltf.scene.rotateY(2.6);
-  scene.add(gltf.scene);
-
-  // Adding Animation
-  mixer = new THREE.AnimationMixer(gltf.scene);
-  const clips = gltf.animations;
-  clips.forEach(function (clip) {
-    mixer.clipAction(clip).play();
-  });
-
-  updateAllMaterials();
-});
-
-/**
- * Lighting to the scene
- */
-const directionalLight = new THREE.DirectionalLight("#ffffff", 3);
-directionalLight.castShadow = true;
-directionalLight.shadow.camera.far = 15;
-directionalLight.shadow.mapSize.set(1024, 1024);
-directionalLight.shadow.normalBias = 0.05;
-directionalLight.position.set(-2.2, 3, -4.464);
-scene.add(directionalLight);
-
-/**
- * Window Size
- */
-const sizes = {
-  width: window.innerWidth,
-  height: window.innerHeight,
-};
-let screenWidth = window.innerWidth;
-window.addEventListener("resize", () => {
-  screenWidth = window.innerWidth;
-  if (screenWidth < 850) {
-    camera.position.set(-5, 5, -15);
-  } else {
-    camera.position.set(-4, 6, -14);
-  }
-  // Update sizes
-  sizes.width = window.innerWidth;
-  sizes.height = window.innerHeight;
-
-  // Update camera
-  camera.aspect = sizes.width / sizes.height;
-  camera.updateProjectionMatrix();
-
-  // Update renderer
-  renderer.setSize(sizes.width, sizes.height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-});
-
-/**
- * Camera
- */
-// Base camera
-const camera = new THREE.PerspectiveCamera(
-  75,
-  sizes.width / sizes.height,
-  0.1,
-  100
-);
-//When resizing the window
-if (screenWidth < 850) {
-  camera.position.set(-5, 5, -15);
-} else {
-  camera.position.set(-4, 5, -14);
-}
-scene.add(camera);
-
-// Controls
-const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true;
-controls.enabled = false;
-
-/**
- * Renderer
- */
 const renderer = new THREE.WebGLRenderer({
-  canvas: canvas,
+  canvas: document.querySelector("canvas.webgl"),
   antialias: true,
 });
-//html5 div id (model)
-const modelDiv = document.getElementById("model");
-modelDiv.appendChild(renderer.domElement);
-renderer.physicallyCorrectLights = true;
-renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.toneMapping = THREE.ReinhardToneMapping;
-renderer.toneMappingExposure = 4;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = EXPOSURE;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.setSize(sizes.width, sizes.height);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.getElementById("model").appendChild(renderer.domElement);
 
-/**
- * Animate
- */
-const clock = new THREE.Clock();
-let previousTime = 0;
-const tick = () => {
-  const elapsedTime = clock.getElapsedTime();
-  const deltaTime = elapsedTime - previousTime;
-  previousTime = elapsedTime;
-  // Update controls
-  controls.update();
+function fitToWindow() {
+  const isSmall = window.innerWidth < SMALL_SCREEN;
+  camera.position.set(...(isSmall ? CAMERA_POSITION_SMALL : CAMERA_POSITION));
+  camera.lookAt(scene.position);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
 
-  // Fox animation
-  if (mixer) {
-    mixer.update(deltaTime);
-  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+fitToWindow();
+window.addEventListener("resize", fitToWindow);
 
-  // Render
+let mixer = null;
+const loader = new GLTFLoader();
+loader.register((parser) => new GLTFAnimationPointerExtension(parser));
+loader.load(MODEL_URL, ({ scene: model, animations }) => {
+  model.scale.setScalar(MODEL_SCALE);
+  model.rotateY(MODEL_TURN);
+  model.traverse((part) => {
+    if (part.isMesh) {
+      // See-through parts, such as the water, would throw a solid shadow
+      part.castShadow = !part.material.transparent;
+      part.receiveShadow = true;
+    }
+  });
+  scene.add(model);
+
+  mixer = new THREE.AnimationMixer(model);
+  animations.forEach((clip) => mixer.clipAction(clip).play());
+});
+
+const timer = new THREE.Timer();
+timer.connect(document);
+renderer.setAnimationLoop((time) => {
+  timer.update(time);
+  mixer?.update(timer.getDelta());
   renderer.render(scene, camera);
-
-  // Call tick again on the next frame
-  window.requestAnimationFrame(tick);
-};
-
-tick();
-//End of THREE.js
+});
