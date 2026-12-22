@@ -1,7 +1,7 @@
 name: winterhold
 
 # Ports are bound to 127.0.0.1 on purpose: the app still needs HTTPS and
-# a login limit before it faces a network (see the README).
+# a login limit before it faces a network.
 services:
   web:
     image: winterhold-web
