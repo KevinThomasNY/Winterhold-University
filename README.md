@@ -9,7 +9,7 @@
 
 ## About: 
 Web-based Registration System for a University
-The original 2022 site is no longer online, but you can run it locally with Docker.
+You can run it locally with Docker.
 
 ![The home page of Winterhold University](docs/home.png)
 
