@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <!-- Shown for every address that doesn't exist, so all links here start with "/" -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Page not found | Winterhold University</title>
+    <link rel="shortcut icon" type="image/png" href="/resources/images/favicon.png" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/home.css?v=2" />
+  </head>
+  <body>
+    <div class="container not-found">
+      <header class="header">
+        <nav class="navbar">
+          <a href="/home.html" class="nav-logo">Winterhold University</a>
+          <ul class="nav-menu">
+            <li class="nav-item">
+              <a href="/home.html" class="nav-link">Home</a>
+            </li>
+            <li class="nav-item">
+              <a href="/PHP/login.php" class="nav-link register">Log In</a>
+            </li>
+          </ul>
+          <div class="hamburger">
+            <span class="bar"></span>
+            <span class="bar"></span>
+            <span class="bar"></span>
+          </div>
+        </nav>
+      </header>
+      <main>
+        <div>
+          <img src="/resources/images/Line Blue Main.png" alt="" />
+          <p class="code">404</p>
+          <h1>Page not found</h1>
+          <p class="hint">
+            We looked all over campus, but this page isn't here. It may have
+            moved, or the address may have a typo.
+          </p>
+          <a href="/home.html" class="button">Back to home</a>
+        </div>
+        <div id="model" data-view="whole"></div>
+      </main>
+    </div>
+    <script src="/JavaScript/three_libraries.js"></script>
+    <script src="/JavaScript/three.js?v=3" type="module"></script>
+    <script src="/JavaScript/hamburger_menu.js"></script>
+  </body>
+</html>

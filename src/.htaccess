@@ -1,0 +1,2 @@
+# The page for addresses that do not exist
+ErrorDocument 404 /404.html
